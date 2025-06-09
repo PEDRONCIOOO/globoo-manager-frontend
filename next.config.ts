@@ -4,9 +4,6 @@ const nextConfig: NextConfig = {
   // Configurações para Heroku
   output: 'standalone',
   
-  // Otimizações para produção
-  swcMinify: true,
-
   // Variáveis de ambiente
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
