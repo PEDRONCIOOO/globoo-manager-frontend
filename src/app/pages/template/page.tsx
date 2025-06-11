@@ -255,22 +255,6 @@ const TemplatesPage: React.FC = () => {
     fetchTemplates();
   }, [fetchTemplates]); // fetchTemplates agora é estável
 
-  // Função para buscar um template específico pelo ID
-  const fetchTemplateById = async (id: string) => {
-    setLoading(true);
-    try {
-      const template = await getTemplateById(id);
-      if (template) {
-        setCurrentTemplate(template);
-      }
-      clearError();
-    } catch (err) {
-      handleError('Erro ao buscar template', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Filtragem de templates baseada na busca
   const filteredTemplates = useMemo(() => {
     if (!searchTerm) return templates;
