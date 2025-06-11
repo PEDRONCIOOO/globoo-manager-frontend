@@ -114,7 +114,7 @@ export async function handleCreateTemplate(formData: FormData): Promise<ApiRespo
     }
 
     // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+    const backendUrl = process.env.API_URL || 'http://localhost:4000';
     const url = `${backendUrl}/templates`;
 
     // Usar o FormData original diretamente
@@ -186,7 +186,7 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
       formData.append('file', file);
       
       // URL completa para o backend
-      const backendUrl = process.env.API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+      const backendUrl = process.env.API_URL || 'http://localhost:4000';
       const url = `${backendUrl}/templates/${data.id}`;
 
       const response = await fetch(url, {
@@ -265,7 +265,7 @@ export async function handleDeleteTemplate(id: string): Promise<ApiResponse> {
 
 // Gera URL para visualização de um template
 export async function getTemplateViewUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
   return `${baseUrl}/templates/${id}/view`;
 }
 

@@ -139,7 +139,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
         }
 
         try {
-          const response = await fetch('https://globoo-manager-backend-0bb233b58216.herokuapp.com/permissions/me', {
+          const response = await fetch('http://localhost:4000/permissions/me', {
             headers: { 'Authorization': `Bearer ${token}` }
           });
 

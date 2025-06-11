@@ -524,7 +524,7 @@ const ProvidersPage: React.FC = () => {
                         {provider.photo ? (
                           <div className="h-10 w-10 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
                             <Image
-                              src={`${process.env.NEXT_PUBLIC_API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com'}/providers/${provider.id}/photo`}
+                              src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/providers/${provider.id}/photo`}
                               alt={`Foto de ${provider.name}`}
                               className="h-full w-full object-cover"
                               width={40}

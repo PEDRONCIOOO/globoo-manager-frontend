@@ -415,7 +415,7 @@ export default function InvoicePage() {
     }
 
     // Construir URL diretamente como no Document
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com/';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     const viewUrl = `${baseUrl}/invoices/${invoiceId}/attachments/${attachmentId}/view?token=${token}`;
 
     // Abrir em nova aba

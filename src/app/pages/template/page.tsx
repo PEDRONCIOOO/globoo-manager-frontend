@@ -135,7 +135,7 @@ const getCategoryLabel = (category: string): string => {
 
 const TemplatesPage: React.FC = () => {
   // Animation variants
-  const containerVariants = {
+  const containerVariants = useMemo(() => ({
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
@@ -144,16 +144,16 @@ const TemplatesPage: React.FC = () => {
         staggerChildren: 0.1
       }
     }
-  };
+  }), []);
 
-  const itemVariants = {
+  const itemVariants = useMemo(() => ({
     hidden: { opacity: 0, y: 20 },
     visible: {
       opacity: 1,
       y: 0,
       transition: { type: "spring", stiffness: 260, damping: 20 }
     }
-  };
+  }), []);
 
   // Estados
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -239,19 +239,21 @@ const TemplatesPage: React.FC = () => {
       if (result) {
         setTemplates(result.templates);
         setPaginationMeta(result.meta);
-        clearError();
+        setError(''); // Limpar erro diretamente
       }
     } catch (err) {
-      handleError('Erro ao buscar templates', err);
+      console.error('Erro ao buscar templates:', err);
+      setError('Erro ao buscar templates');
+      toast.error("Erro", { description: 'Erro ao buscar templates' });
     } finally {
       setLoading(false);
     }
-  }, [filters, clearError, handleError]);
+  }, [filters]); // Apenas filters como dependência
 
   // Efeito para carregar templates quando a página carrega ou filtros mudam
   useEffect(() => {
     fetchTemplates();
-  }, [filters, fetchTemplates]);
+  }, [fetchTemplates]); // fetchTemplates agora é estável
 
   // Função para buscar um template específico pelo ID
   const fetchTemplateById = async (id: string) => {
@@ -282,38 +284,42 @@ const TemplatesPage: React.FC = () => {
   }, [templates, searchTerm]);
 
   // Manipulador para alterações nos campos do formulário
-  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleFormChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
 
-    setFormData({
-      ...formData,
+    setFormData(prev => ({
+      ...prev,
       [name]: value,
-    });
+    }));
 
     // Limpar erro específico quando o campo é alterado
-    if (formErrors[name]) {
-      setFormErrors({
-        ...formErrors,
-        [name]: ''
-      });
-    }
-  };
+    setFormErrors(prev => {
+      if (prev[name]) {
+        const newErrors = { ...prev };
+        delete newErrors[name];
+        return newErrors;
+      }
+      return prev;
+    });
+  }, []);
 
   // Manipulador para seleção de arquivo
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) {
       setFile(selectedFile);
 
       // Limpar erro de arquivo se existir
-      if (formErrors.file) {
-        setFormErrors({
-          ...formErrors,
-          file: ''
-        });
-      }
+      setFormErrors(prev => {
+        if (prev.file) {
+          const newErrors = { ...prev };
+          delete newErrors.file;
+          return newErrors;
+        }
+        return prev;
+      });
     }
-  };
+  }, []);
 
   // Validação do formulário
   const validateForm = (): boolean => {
@@ -350,27 +356,69 @@ const TemplatesPage: React.FC = () => {
   };
 
   // Handler para editar um template
-  const handleEdit = (id: string) => {
-    fetchTemplateById(id).then(() => {
-      if (currentTemplate) {
+  const handleEdit = useCallback(async (id: string) => {
+    try {
+      setLoading(true);
+      const template = await getTemplateById(id);
+      if (template) {
+        setCurrentTemplate(template);
         setFormData({
-          name: currentTemplate.name || '',
-          description: currentTemplate.description || '',
-          category: currentTemplate.category || 'GENERAL',
-          type: String(currentTemplate.type),
+          name: template.name || '',
+          description: template.description || '',
+          category: template.category || 'GENERAL',
+          type: String(template.type),
         });
         setFormErrors({});
         setFormMode('edit');
         setActiveSection('form');
       }
-    });
-  };
+      setError('');
+    } catch (err) {
+      console.error('Erro ao buscar template:', err);
+      setError('Erro ao buscar template');
+      toast.error("Erro", { description: 'Erro ao buscar template' });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   // Handler para ver detalhes de um template
-  const handleView = (id: string) => {
-    fetchTemplateById(id);
-    setActiveSection('details');
-  };
+  const handleView = useCallback(async (id: string) => {
+    try {
+      setLoading(true);
+      const template = await getTemplateById(id);
+      if (template) {
+        setCurrentTemplate(template);
+      }
+      setActiveSection('details');
+      setError('');
+    } catch (err) {
+      console.error('Erro ao buscar template:', err);
+      setError('Erro ao buscar template');
+      toast.error("Erro", { description: 'Erro ao buscar template' });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Handler para confirmar exclusão
+  const handleDelete = useCallback(async (id: string) => {
+    try {
+      setLoading(true);
+      const template = await getTemplateById(id);
+      if (template) {
+        setCurrentTemplate(template);
+        setIsDeleteModalOpen(true);
+      }
+      setError('');
+    } catch (err) {
+      console.error('Erro ao buscar template:', err);
+      setError('Erro ao buscar template');
+      toast.error("Erro", { description: 'Erro ao buscar template' });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   // Visualizar template em nova aba
   const handleViewInNewTab = async (id: string) => {
@@ -422,8 +470,8 @@ const TemplatesPage: React.FC = () => {
 
   // Função para enviar o formulário (criar/editar template)
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+    e.preventDefault(); // Previne o reload da página
+    
     if (!validateForm()) return;
 
     setLoading(true);
@@ -450,13 +498,12 @@ const TemplatesPage: React.FC = () => {
           setSuccessMessage(result.message || 'Template criado com sucesso!');
           toast.success("Sucesso", { description: result.message || 'Template criado com sucesso!' });
           resetForm();
-          fetchTemplates();
+          await fetchTemplates(); // Await para garantir que os dados sejam atualizados
         }
       } else {
         // Modo de edição
         if (!currentTemplate) return;
 
-        // Verificação se o tipo é válido
         const typeValue = formData.type in TEMPLATE_DOCUMENT_TYPES
           ? formData.type
           : 'OTHER';
@@ -478,7 +525,7 @@ const TemplatesPage: React.FC = () => {
           setSuccessMessage('Template atualizado com sucesso!');
           toast.success("Sucesso", { description: 'Template atualizado com sucesso!' });
           resetForm();
-          fetchTemplates();
+          await fetchTemplates(); // Await para garantir que os dados sejam atualizados
         }
       }
     } catch (err) {
@@ -486,13 +533,6 @@ const TemplatesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  // Handler para confirmar exclusão
-  const handleDelete = (id: string) => {
-    fetchTemplateById(id).then(() => {
-      setIsDeleteModalOpen(true);
-    });
   };
 
   // Handler para confirmar exclusão
@@ -897,7 +937,7 @@ const TemplatesPage: React.FC = () => {
         <CardFooter className="border-t border-stone-200 dark:border-gray-700">
           <div className="flex justify-end space-x-3 w-full">
             <Button
-              type="button"
+              type="button" // Especifica que não é submit
               onClick={() => setActiveSection('list')}
               variant="secondary"
               className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
@@ -905,6 +945,7 @@ const TemplatesPage: React.FC = () => {
               Cancelar
             </Button>
             <Button
+              type="button" // Muda para button ao invés de submit
               onClick={handleSubmit}
               disabled={loading}
               className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"

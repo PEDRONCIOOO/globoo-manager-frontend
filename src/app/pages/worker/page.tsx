@@ -15,6 +15,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import {
   getWorkers,
   getWorkerById,
   handleCreateWorker,
@@ -53,7 +62,7 @@ const Alert = ({ variant, message, onClose }: AlertProps) => {
 };
 
 export default function WorkersPage() {
-  // Estados
+  // Estados existentes...
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [currentWorker, setCurrentWorker] = useState<Worker | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,6 +72,12 @@ export default function WorkersPage() {
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // NOVOS ESTADOS PARA PAGINAÇÃO
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   // Estado do formulário e erros - usando tipagem específica em vez de "any"
   const [formData, setFormData] = useState<Partial<CreateWorkerData & { id?: string }>>({
@@ -135,41 +150,54 @@ export default function WorkersPage() {
     return () => window.removeEventListener('themeToggled', handleThemeChange as EventListener);
   }, []);
 
-  // Filtragem de funcionários baseada na busca
-  const filteredWorkers = useMemo(() => {
-    if (!searchTerm) return workers;
+  // Filtragem e paginação de funcionários
+  const { paginatedWorkers, totalFilteredItems, totalFilteredPages } = useMemo(() => {
+    // Primeiro, filtra os workers
+    const filtered = searchTerm 
+      ? workers.filter(worker => {
+          const lowerSearchTerm = searchTerm.toLowerCase();
+          return worker.name.toLowerCase().includes(lowerSearchTerm) ||
+                 worker.cpf.includes(lowerSearchTerm) ||
+                 worker.position.toLowerCase().includes(lowerSearchTerm) ||
+                 worker.department.toLowerCase().includes(lowerSearchTerm);
+        })
+      : workers;
 
-    const lowerSearchTerm = searchTerm.toLowerCase();
-    return workers.filter(worker =>
-      worker.name.toLowerCase().includes(lowerSearchTerm) ||
-      worker.cpf.includes(lowerSearchTerm) ||
-      worker.position.toLowerCase().includes(lowerSearchTerm) ||
-      worker.department.toLowerCase().includes(lowerSearchTerm)
-    );
-  }, [workers, searchTerm]);
+    // Calcula paginação
+    const totalFiltered = filtered.length;
+    const totalPagesFiltered = Math.ceil(totalFiltered / itemsPerPage);
+    
+    // Calcula o índice inicial e final para a página atual
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    
+    // Retorna apenas os itens da página atual
+    const paginated = filtered.slice(startIndex, endIndex);
 
-  // Helper function to format date for input fields
-  const formatDateForInput = (date: string | Date | null | undefined): string => {
-    if (!date) return '';
-    if (date instanceof Date) {
-      return date.toISOString().split('T')[0];
+    return {
+      paginatedWorkers: paginated,
+      totalFilteredItems: totalFiltered,
+      totalFilteredPages: totalPagesFiltered
+    };
+  }, [workers, searchTerm, currentPage, itemsPerPage]);
+
+  // Atualizar totalItems e totalPages quando os dados mudarem
+  useEffect(() => {
+    setTotalItems(totalFilteredItems);
+    setTotalPages(totalFilteredPages);
+    
+    // Se a página atual for maior que o total de páginas, voltar para a primeira
+    if (currentPage > totalFilteredPages && totalFilteredPages > 0) {
+      setCurrentPage(1);
     }
-    if (typeof date === 'string') {
-      // Se já for string no formato YYYY-MM-DD, retornar como está
-      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return date;
-      }
-      // Caso contrário, tentar converter
-      try {
-        return new Date(date).toISOString().split('T')[0];
-      } catch {
-        return '';
-      }
-    }
-    return '';
-  };
+  }, [totalFilteredItems, totalFilteredPages, currentPage]);
 
-  // Funções de manipulação
+  // Reset da página quando o termo de busca mudar
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  // Função para buscar funcionários
   const fetchWorkers = async () => {
     setLoading(true);
     try {
@@ -494,6 +522,12 @@ export default function WorkersPage() {
     return new Date(date).toLocaleDateString('pt-BR');
   };
 
+  const formatDateForInput = (date: string | Date | null | undefined) => {
+    if (!date) return '';
+    const dateObj = new Date(date);
+    return dateObj.toISOString().split('T')[0];
+  };
+
   const formatStatus = (status: string) => {
     switch (status) {
       case 'ACTIVE':
@@ -507,6 +541,107 @@ export default function WorkersPage() {
       default:
         return status;
     }
+  };
+
+  // Componente de Paginação usando shadcn/ui
+  const PaginationComponent = () => {
+    if (totalPages <= 1) return null;
+
+    const getVisiblePageNumbers = () => {
+      const delta = 2;
+      const range = [];
+      const rangeWithDots = [];
+
+      for (let i = Math.max(2, currentPage - delta); 
+           i <= Math.min(totalPages - 1, currentPage + delta); 
+           i++) {
+        range.push(i);
+      }
+
+      if (currentPage - delta > 2) {
+        rangeWithDots.push(1, '...');
+      } else {
+        rangeWithDots.push(1);
+      }
+
+      rangeWithDots.push(...range);
+
+      if (currentPage + delta < totalPages - 1) {
+        rangeWithDots.push('...', totalPages);
+      } else {
+        rangeWithDots.push(totalPages);
+      }
+
+      return rangeWithDots;
+    };
+
+    return (
+      <div className="flex items-center justify-between p-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+        <div className="text-sm text-gray-600 dark:text-gray-400">
+          Mostrando {Math.min((currentPage - 1) * itemsPerPage + 1, totalItems)} até{' '}
+          {Math.min(currentPage * itemsPerPage, totalItems)} de{' '}
+          {totalItems} funcionários
+        </div>
+        
+        <Pagination>
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious 
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setCurrentPage(prev => Math.max(prev - 1, 1));
+                }}
+                className={`cursor-pointer transition-colors ${
+                  currentPage <= 1 
+                    ? "pointer-events-none opacity-50 text-gray-400 dark:text-gray-600" 
+                    : "text-gray-700 dark:text-gray-300 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                }`}
+              />
+            </PaginationItem>
+
+            {getVisiblePageNumbers().map((pageNum, index) => (
+              <PaginationItem key={index}>
+                {pageNum === '...' ? (
+                  <PaginationEllipsis className="text-gray-500 dark:text-gray-400" />
+                ) : (
+                  <PaginationLink
+                    href="#"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setCurrentPage(pageNum as number);
+                    }}
+                    isActive={pageNum === currentPage}
+                    className={`cursor-pointer transition-colors ${
+                      pageNum === currentPage
+                        ? "bg-cyan-500 dark:bg-cyan-600 text-white hover:bg-cyan-600 dark:hover:bg-cyan-700"
+                        : "text-gray-700 dark:text-gray-300 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    }`}
+                  >
+                    {pageNum}
+                  </PaginationLink>
+                )}
+              </PaginationItem>
+            ))}
+
+            <PaginationItem>
+              <PaginationNext
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setCurrentPage(prev => Math.min(prev + 1, totalPages));
+                }}
+                className={`cursor-pointer transition-colors ${
+                  currentPage >= totalPages 
+                    ? "pointer-events-none opacity-50 text-gray-400 dark:text-gray-600" 
+                    : "text-gray-700 dark:text-gray-300 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                }`}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      </div>
+    );
   };
 
   // Renderização condicional das seções
@@ -571,106 +706,111 @@ export default function WorkersPage() {
             <p>Nenhum funcionário cadastrado.</p>       
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-stone-200 dark:divide-gray-700">
-              <thead className="bg-stone-50 dark:bg-gray-900">
-                <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
-                    Nome
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
-                    CPF
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
-                    Cargo
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
-                    Departamento
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-center text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
-                    Ações
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-stone-200 dark:divide-gray-700">
-                {filteredWorkers.length === 0 ? (
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-stone-200 dark:divide-gray-700">
+                <thead className="bg-stone-50 dark:bg-gray-900">
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-stone-500 dark:text-gray-400">
-                      {searchTerm
-                        ? "Nenhum funcionário encontrado com esse termo de busca."
-                        : "Nenhum funcionário cadastrado."}
-                    </td>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
+                      Nome
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
+                      CPF
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
+                      Cargo
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
+                      Departamento
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-center text-xs font-medium text-stone-500 dark:text-gray-400 uppercase tracking-wider">
+                      Ações
+                    </th>
                   </tr>
-                ) : (
-                  filteredWorkers.map((worker: Worker) => (
-                    <tr key={worker.id} className="hover:bg-stone-50 dark:hover:bg-gray-700/50 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-stone-900 dark:text-gray-100">{worker.name}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">{formatCPF(worker.cpf)}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">{worker.position}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">{worker.department}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                          ${worker.status === WorkerStatus.ACTIVE
-                            ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                            : worker.status === WorkerStatus.INACTIVE
-                              ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
-                              : worker.status === WorkerStatus.TERMINATED
-                                ? 'bg-stone-100 text-stone-800 dark:bg-gray-700 dark:text-gray-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'}`}>
-                          {formatStatus(worker.status)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
-                        <div className="flex justify-center space-x-3">
-                          <motion.button
-                            onClick={() => handleViewWorker(worker.id)}
-                            className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
-                            title="Ver detalhes"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <EyeIcon className="h-5 w-5" />
-                          </motion.button>
-                          <motion.button
-                            onClick={() => handleEditWorker(worker.id)}
-                            className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
-                            title="Editar"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <PencilIcon className="h-5 w-5" />
-                          </motion.button>
-                          <motion.button
-                            onClick={() => {
-                              fetchWorkerById(worker.id);
-                              setIsDeleteModalOpen(true);
-                            }}
-                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
-                            title="Excluir"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <TrashIcon className="h-5 w-5" />
-                          </motion.button>
-                        </div>
+                </thead>
+                <tbody className="bg-white dark:bg-gray-800 divide-y divide-stone-200 dark:divide-gray-700">
+                  {paginatedWorkers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-8 text-center text-stone-500 dark:text-gray-400">
+                        {searchTerm
+                          ? "Nenhum funcionário encontrado com esse termo de busca."
+                          : "Nenhum funcionário cadastrado."}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    paginatedWorkers.map((worker: Worker) => (
+                      <tr key={worker.id} className="hover:bg-stone-50 dark:hover:bg-gray-700/50 transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-stone-900 dark:text-gray-100">{worker.name}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">{formatCPF(worker.cpf)}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">{worker.position}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">{worker.department}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                            ${worker.status === WorkerStatus.ACTIVE
+                              ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                              : worker.status === WorkerStatus.INACTIVE
+                                ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
+                                : worker.status === WorkerStatus.TERMINATED
+                                  ? 'bg-stone-100 text-stone-800 dark:bg-gray-700 dark:text-gray-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'}`}>
+                            {formatStatus(worker.status)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
+                          <div className="flex justify-center space-x-3">
+                            <motion.button
+                              onClick={() => handleViewWorker(worker.id)}
+                              className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
+                              title="Ver detalhes"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <EyeIcon className="h-5 w-5" />
+                            </motion.button>
+                            <motion.button
+                              onClick={() => handleEditWorker(worker.id)}
+                              className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                              title="Editar"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <PencilIcon className="h-5 w-5" />
+                            </motion.button>
+                            <motion.button
+                              onClick={() => {
+                                fetchWorkerById(worker.id);
+                                setIsDeleteModalOpen(true);
+                              }}
+                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                              title="Excluir"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <TrashIcon className="h-5 w-5" />
+                            </motion.button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            
+            {/* Componente de Paginação */}
+            <PaginationComponent />
+          </>
         )}
       </div>
     );

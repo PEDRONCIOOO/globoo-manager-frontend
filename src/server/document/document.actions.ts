@@ -109,7 +109,7 @@ export async function handleCreateDocument(formData: FormData): Promise<ApiRespo
     }    
 
     // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+    const backendUrl = process.env.API_URL || 'http://localhost:4000';
     const url = `${backendUrl}/documents`;
 
     // Usar o FormData original diretamente
@@ -222,7 +222,7 @@ export async function getDocumentsByWorker(workerId: string): Promise<Document[]
  * Gera URL para visualização de um documento
  */
 export async function getDocumentViewUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
   return `${baseUrl}/documents/${id}/view`;
 }
 

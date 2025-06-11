@@ -401,7 +401,7 @@ const DocumentsPage: React.FC = () => {
       return;
     }
     
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com/';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     // Adicionar o token como parâmetro de query
     const viewUrl = `${baseUrl}/documents/${id}/view?token=${token}`;
     
@@ -635,13 +635,7 @@ const DocumentsPage: React.FC = () => {
             </div>
           ) : filteredDocuments.length === 0 ? (
             <div className="p-6 text-center text-stone-500 dark:text-gray-400">
-              <p>{searchTerm ? "Nenhum documento encontrado com esse termo de busca." : "Nenhum documento cadastrado para este funcionário."}</p>
-              <Button
-                onClick={handleNewDocument}
-                className="mt-4 bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
-              >
-                Adicionar Documento
-              </Button>
+              <p>{searchTerm ? "Nenhum documento encontrado com esse termo de busca." : "Nenhum documento cadastrado para este funcionário."}</p>              
             </div>
           ) : (
             <div className="overflow-x-auto">

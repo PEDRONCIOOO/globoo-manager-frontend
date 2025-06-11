@@ -93,16 +93,23 @@ export async function getTimeSheetById(id: string): Promise<TimeSheet | null> {
 }
 
 // Cria um novo registro de ponto
-export async function handleCreateTimeSheet(timeSheetData: CreateTimeSheetDTO): Promise<ApiResponse> {
+export async function handleCreateTimeSheet(timeSheetData: CreateTimeSheetDTO): Promise<ApiResponse & { timeSheet?: TimeSheet }> {
   try {
     const token = await getAuthToken();
     
-    // Usando a rota correta no plural conforme definida no backend
-    await api.post('/timeSheets', timeSheetData, {
+    const response = await api.post('/timeSheets', timeSheetData, {
       headers: getAuthHeaders(token)
     });
 
-    revalidatePath('/pages/timeSheet');
+    // ✅ Retornar os dados criados
+    if (response.data && response.data.success) {
+      const newTimeSheet = response.data.timeSheet || response.data.log || response.data.TimeSheet;
+      return { 
+        success: true, 
+        timeSheet: newTimeSheet 
+      };
+    }
+    
     return { success: true };
   } catch (error) {
     return { error: handleApiError(error) };
@@ -110,20 +117,23 @@ export async function handleCreateTimeSheet(timeSheetData: CreateTimeSheetDTO): 
 }
 
 // Atualiza um registro de ponto existente
-export async function handleUpdateTimeSheet(id: string, timeSheetData: UpdateTimeSheetDTO): Promise<ApiResponse> {
-  if (!id) {
-    return { error: "ID é obrigatório" };
-  }
-
+export async function handleUpdateTimeSheet(id: string, timeSheetData: UpdateTimeSheetDTO): Promise<ApiResponse & { timeSheet?: TimeSheet }> {
   try {
     const token = await getAuthToken();
     
-    // Usando a rota correta no plural conforme definida no backend
-    await api.put(`/timeSheets/${id}`, timeSheetData, {
+    const response = await api.put(`/timeSheets/${id}`, timeSheetData, {
       headers: getAuthHeaders(token)
     });
 
-    revalidatePath('/pages/timeSheet');
+    // ✅ Retornar os dados atualizados
+    if (response.data && response.data.success) {
+      const updatedTimeSheet = response.data.timeSheet || response.data.log || response.data.TimeSheet;
+      return { 
+        success: true, 
+        timeSheet: updatedTimeSheet 
+      };
+    }
+    
     return { success: true };
   } catch (error) {
     return { error: handleApiError(error) };
@@ -139,12 +149,12 @@ export async function handleDeleteTimeSheet(id: string): Promise<ApiResponse> {
   try {
     const token = await getAuthToken();
     
-    // Usando a rota correta no plural conforme definida no backend
     await api.delete(`/timeSheets/${id}`, {
       headers: getAuthHeaders(token)
     });
 
-    revalidatePath('/pages/timeSheet');
+    // ✅ Remover revalidatePath para controle manual
+    // revalidatePath('/pages/timeSheet');
     return { success: true };
   } catch (error) {
     return { error: handleApiError(error) };

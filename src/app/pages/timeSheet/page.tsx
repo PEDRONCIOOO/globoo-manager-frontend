@@ -14,6 +14,7 @@ import {
 } from "@/server/timeSheet/timeSheet.actions";
 import Modal from "@/components/ui/Modal";
 
+
 // Variantes para animação do container principal
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -371,84 +372,76 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
     ? timeSheets[0] // Assumindo que já está ordenado por data
     : null;
 
-  // Verifica se o último log é do dia atual
-  const isToday = lastTimeSheet ? 
-    isSameDay(new Date(), lastTimeSheet.entryTime || lastTimeSheet.date || lastTimeSheet.createdAt) : 
-    false;
+  // NOVO: Verifica se existe um registro específico para hoje
+  const todayTimeSheet = useMemo(() => {
+    if (!timeSheets || timeSheets.length === 0) return null;
+    
+    const today = new Date();
+    return timeSheets.find(sheet => 
+      isSameDay(today, sheet.entryTime || sheet.date || sheet.createdAt)
+    ) || null;
+  }, [timeSheets]);
+
+  // ATUALIZADO: Usa o registro de hoje se existir, senão usa o último registro
+  const isDisplayToday = todayTimeSheet !== null;
   
-  // Define o estado dos botões
+  // Define o estado dos botões baseado apenas no registro de hoje
   const checkInDisabled = useMemo(() => {
-    // Se não há registro, entrada sempre habilitada
-    if (!lastTimeSheet) return false;
+    // Se não há registro de hoje, entrada sempre habilitada
+    if (!todayTimeSheet) return false;
     
-    // Se não é hoje, entrada sempre habilitada
-    if (!isToday) return false;
-    
-    // Se já tem qualquer registro de hoje (incluindo falta), desabilitar entrada
-    if (isToday) {
-      // Se é uma falta sem entrada, desabilitar entrada normal
-      if (lastTimeSheet.isAbsent === true && !lastTimeSheet.entryTime) {
-        return true;
-      }
-      
-      // Se já tem entrada (sem saída) hoje, desabilitar entrada
-      if (lastTimeSheet.entryTime && !lastTimeSheet.leaveTime && !lastTimeSheet.isAbsent) {
-        return true;
-      }
-      
-      // Se já tem entrada E saída hoje, desabilitar entrada (ciclo completo)
-      if (lastTimeSheet.entryTime && lastTimeSheet.leaveTime && !lastTimeSheet.isAbsent) {
-        return true;
-      }
+    // Se há qualquer registro de hoje, desabilitar entrada
+    if (todayTimeSheet.isAbsent === true && !todayTimeSheet.entryTime) {
+      return true; // Já marcou falta
     }
     
-    // Nos outros casos, habilitar entrada
+    if (todayTimeSheet.entryTime) {
+      return true; // Já registrou entrada hoje
+    }
+    
     return false;
-  }, [lastTimeSheet, isToday]);
+  }, [todayTimeSheet]);
   
   // Só permite saída se há uma entrada sem saída no dia de hoje
   const checkOutDisabled = useMemo(() => {
-    // Se não há registro, saída desabilitada
-    if (!lastTimeSheet) return true;
+    // Se não há registro de hoje, saída desabilitada
+    if (!todayTimeSheet) return true;
     
-    // Se não é hoje, saída desabilitada
-    if (!isToday) return true;
-    
-    // Se tem entrada mas não tem saída, habilitar saída
-    if (lastTimeSheet.entryTime && !lastTimeSheet.leaveTime && !lastTimeSheet.isAbsent)
+    // Se tem entrada mas não tem saída hoje, habilitar saída
+    if (todayTimeSheet.entryTime && !todayTimeSheet.leaveTime && !todayTimeSheet.isAbsent)
       return false;
       
     // Nos outros casos, desabilitar saída
     return true;
-  }, [lastTimeSheet, isToday]);
+  }, [todayTimeSheet]);
 
   // Desativa o botão "Faltou" se já existe um registro para hoje
-  const faltouDisabled = useMemo(() => isToday, [isToday]);
+  const faltouDisabled = useMemo(() => todayTimeSheet !== null, [todayTimeSheet]);
 
   /**
-   * Determina o status atual do funcionário
+   * Determina o status atual do funcionário baseado APENAS no registro de hoje
    * @returns Status como string: "Ausente", "Presente", "Faltou" ou "Atrasado"
    */
   const getStatus = useCallback((): string => {
-    if (!lastTimeSheet) return "Ausente";
-    
-    // Não está presente hoje
-    if (!isToday) return "Ausente";
+    // Se não há registro para hoje, está ausente
+    if (!todayTimeSheet) return "Ausente";
     
     // Se há um registro de falta, mas também há um horário de entrada após a falta
-    if (lastTimeSheet.isAbsent === true && lastTimeSheet.entryTime) {
+    if (todayTimeSheet.isAbsent === true && todayTimeSheet.entryTime) {
       return "Atrasado";
     }
     
     // Se há apenas o registro de falta (sem entrada)
-    if (lastTimeSheet.isAbsent === true) return "Faltou";
+    if (todayTimeSheet.isAbsent === true) return "Faltou";
     
-    // Se tem entrada mas não tem saída
-    if (!lastTimeSheet.leaveTime) return "Presente";
+    // Se tem entrada mas não tem saída hoje
+    if (todayTimeSheet.entryTime && !todayTimeSheet.leaveTime) return "Presente";
     
-    // Se tem entrada e saída no mesmo dia
+    // Se tem entrada e saída hoje
+    if (todayTimeSheet.entryTime && todayTimeSheet.leaveTime) return "Ausente";
+    
     return "Ausente";
-  }, [lastTimeSheet, isToday]);
+  }, [todayTimeSheet]);
 
   const status = useMemo(() => getStatus(), [getStatus]);
 
@@ -467,19 +460,21 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
         <div className="text-sm text-stone-500 dark:text-gray-400">{worker.position}</div>
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
-        {lastTimeSheet ? (
-          lastTimeSheet.isAbsent ? (
+        {/* ATUALIZADO: Mostra registro de hoje se existir, senão mostra aviso sobre registro pendente */}
+        {isDisplayToday ? (
+          // Mostra o registro de hoje
+          todayTimeSheet!.isAbsent ? (
             <div className="flex flex-col">
               <div className="flex items-center text-yellow-600 dark:text-yellow-400">
                 <FileText className="h-4 w-4 mr-1" />
                 <span className="text-xs">
-                  Dia não trabalhado: {formatDate(lastTimeSheet.date || lastTimeSheet.createdAt)}
+                  Dia não trabalhado: {formatDate(todayTimeSheet!.date || todayTimeSheet!.createdAt)}
                 </span>
               </div>
               {/* Mostra entrada atrasada se houver */}
-              {lastTimeSheet.entryTime && (
+              {todayTimeSheet!.entryTime && (
                 <div className="flex items-center text-xs text-stone-600 dark:text-gray-300 mt-1">
-                  <Clock className="h-3 w-3 mr-1" /> Entrada atrasada: {formatDateTime(lastTimeSheet.entryTime)}
+                  <Clock className="h-3 w-3 mr-1" /> Entrada atrasada: {formatDateTime(todayTimeSheet!.entryTime)}
                 </div>
               )}
             </div>
@@ -487,18 +482,47 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
             <div className="flex flex-col">
               <div className="flex items-center text-xs text-stone-600 dark:text-gray-300 mb-1">
                 <Clock className="h-3 w-3 mr-1" /> Entrada:{" "}
-                {lastTimeSheet.entryTime
-                  ? formatDateTime(lastTimeSheet.entryTime)
+                {todayTimeSheet!.entryTime
+                  ? formatDateTime(todayTimeSheet!.entryTime)
                   : "Não registrada"}
               </div>
               <div className="flex items-center text-xs text-stone-600 dark:text-gray-300">
                 <Clock className="h-3 w-3 mr-1" /> Saída:{" "}
-                {lastTimeSheet.leaveTime
-                  ? formatDateTime(lastTimeSheet.leaveTime)
+                {todayTimeSheet!.leaveTime
+                  ? formatDateTime(todayTimeSheet!.leaveTime)
                   : "Não registrada"}
               </div>
             </div>
           )
+        ) : lastTimeSheet ? (
+          // Não há registro hoje, mostra o último registro com indicação
+          <div className="flex flex-col">
+            <div className="text-xs text-orange-600 dark:text-orange-400 mb-1 font-medium">
+              Último registro ({formatDate(lastTimeSheet.entryTime || lastTimeSheet.date || lastTimeSheet.createdAt)}):
+            </div>
+            {lastTimeSheet.isAbsent ? (
+              <div className="flex items-center text-yellow-600 dark:text-yellow-400">
+                <FileText className="h-3 w-3 mr-1" />
+                <span className="text-xs">Dia não trabalhado</span>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="flex items-center text-xs text-stone-600 dark:text-gray-300">
+                  <Clock className="h-3 w-3 mr-1" /> Entrada: {formatDateTime(lastTimeSheet.entryTime)}
+                </div>
+                {!lastTimeSheet.leaveTime && (
+                  <div className="text-xs text-red-600 dark:text-red-400">
+                    ⚠️ Saída não registrada
+                  </div>
+                )}
+                {lastTimeSheet.leaveTime && (
+                  <div className="flex items-center text-xs text-stone-600 dark:text-gray-300">
+                    <Clock className="h-3 w-3 mr-1" /> Saída: {formatDateTime(lastTimeSheet.leaveTime)}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         ) : (
           <span className="text-xs text-stone-500 dark:text-gray-400">Sem registros</span>
         )}
@@ -526,7 +550,7 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
             className={`px-3 py-1 rounded text-xs font-medium ${
               checkInDisabled
                 ? "bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-gray-700 dark:text-gray-500"
-                : "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-800/40"
+                : "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-800/40 cursor-pointer"
             }`}
             whileHover={!checkInDisabled ? { scale: 1.05 } : {}}
             whileTap={!checkInDisabled ? { scale: 0.95 } : {}}
@@ -539,7 +563,7 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
             className={`px-3 py-1 rounded text-xs font-medium ${
               checkOutDisabled
                 ? "bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-gray-700 dark:text-gray-500"
-                : "bg-red-100 text-red-800 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-800/40"
+                : "bg-red-100 text-red-800 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-800/40 cursor-pointer"
             }`}
             whileHover={!checkOutDisabled ? { scale: 1.05 } : {}}
             whileTap={!checkOutDisabled ? { scale: 0.95 } : {}}
@@ -552,7 +576,7 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
             className={`px-3 py-1 rounded text-xs font-medium ${
               faltouDisabled
                 ? "bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-gray-700 dark:text-gray-500"
-                : "bg-yellow-100 text-yellow-800 hover:bg-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-300 dark:hover:bg-yellow-800/40"
+                : "bg-yellow-100 text-yellow-800 hover:bg-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-300 dark:hover:bg-yellow-800/40 cursor-pointer"
             }`}
             whileHover={!faltouDisabled ? { scale: 1.05 } : {}}
             whileTap={!faltouDisabled ? { scale: 0.95 } : {}}
@@ -565,28 +589,53 @@ const WorkerRow: React.FC<WorkerRowProps> = ({
   );
 };
 
-/**
- * Componente principal da página de controle de ponto
- */
 const TimeSheetPage: React.FC = () => {
-  // Estados locais
+  // ✅ Estados principais - CORRIGIDO: TimeSheet[] em vez de TimeSheet
   const [workers, setWorkers] = useState<Worker[]>([]);
-  const [workerTimeSheets, setWorkerTimeSheets] = useState<Record<string, TimeSheet[]>>({}); // Corrigido para TimeSheet[]
+  const [workerTimeSheets, setWorkerTimeSheets] = useState<Record<string, TimeSheet[]>>({});
   const [loading, setLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // ✅ Estados para mensagens
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // ✅ Estados para busca e modal
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
   const [isLogModalOpen, setIsLogModalOpen] = useState<boolean>(false);
 
-  // Limpa as mensagens de sucesso e erro - usando useCallback para evitar recriações desnecessárias
+  // ✅ Função para limpar mensagens
   const clearMessages = useCallback(() => {
     setError(null);
     setSuccessMessage(null);
   }, []);
 
-  // Função para buscar os dados dos funcionários e seus registros
-  // Usando useCallback para evitar problemas de dependência no useEffect
+  // ✅ Função para atualizar apenas um registro específico
+  const updateTimeSheetInState = useCallback((workerId: string, timeSheet: TimeSheet, action: 'create' | 'update') => {
+    setWorkerTimeSheets(prev => {
+      const workerSheets = prev[workerId] || [];
+      
+      if (action === 'create') {
+        // Adicionar novo registro no início da lista
+        return {
+          ...prev,
+          [workerId]: [timeSheet, ...workerSheets]
+        };
+      } else {
+        // Atualizar registro existente
+        const updatedSheets = workerSheets.map(sheet => 
+          sheet.id === timeSheet.id ? timeSheet : sheet
+        );
+        return {
+          ...prev,
+          [workerId]: updatedSheets
+        };
+      }
+    });
+  }, []);
+
+  // Função para buscar os dados dos funcionários e seus registros  
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -601,7 +650,7 @@ const TimeSheetPage: React.FC = () => {
       setWorkers(workersData);
       
       // Busca os timeSheets recentes de cada funcionário
-      const timeSheetsByWorker: Record<string, TimeSheet[]> = {}; // Corrigido para TimeSheet[]
+      const timeSheetsByWorker: Record<string, TimeSheet[]> = {};
       
       for (const worker of workersData) {
         if (!worker.id) continue;
@@ -648,17 +697,9 @@ const TimeSheetPage: React.FC = () => {
     }
   }, []);
 
-  // Carrega os funcionários e configura atualização periódica
+  // Carrega os funcionários apenas uma vez ao montar o componente
   useEffect(() => {
     fetchData();
-    
-    // Configura um intervalo para atualizar a lista a cada minuto
-    const intervalId = setInterval(() => {
-      fetchData();
-    }, 60000); // 60 segundos
-    
-    // Limpa o intervalo ao desmontar o componente
-    return () => clearInterval(intervalId);
   }, [fetchData]); 
 
   // Ordenar os trabalhadores por nome
@@ -685,72 +726,58 @@ const TimeSheetPage: React.FC = () => {
 
   /**
    * Handler para registrar entrada de um funcionário
-   * @param workerId - ID do funcionário
    */
   const handleCheckIn = useCallback(async (workerId: string): Promise<void> => {
+    if (isSubmitting) {
+      console.log('Submissão já em andamento, ignorando entrada...');
+      return;
+    }
+
     try {
+      setIsSubmitting(true);
       clearMessages();
+      
       const today = new Date();
       const workerSheets = workerTimeSheets[workerId] || [];
-      const lastSheet = workerSheets.length > 0 ? workerSheets[0] : null;
       
-      // Verifica se já tem um registro de hoje
-      const isLastLogToday = lastSheet ? 
-        isSameDay(today, lastSheet.entryTime || lastSheet.date || lastSheet.createdAt) : 
-        false;
-      
-      // Verificar se já existe qualquer registro para hoje
-      const hasAnyTodayRecord = workerSheets.some(sheet => 
-        isSameDay(today, sheet.date || sheet.entryTime || sheet.createdAt)
+      // CORRIGIDO: Verificar apenas registros de hoje
+      const todayTimeSheet = workerSheets.find(sheet => 
+        isSameDay(today, sheet.entryTime || sheet.date || sheet.createdAt)
       );
       
-      // Se já existe um registro hoje que não seja falta sem entrada, mostra uma mensagem informativa
-      if (hasAnyTodayRecord && !(lastSheet?.isAbsent === true && !lastSheet?.entryTime && isLastLogToday)) {
-        // Vamos analisar o tipo de registro existente para dar uma mensagem mais precisa
-        if (lastSheet) {
-          if (lastSheet.isAbsent && !lastSheet.entryTime) {
-            setError("Este funcionário já foi marcado como ausente hoje. Para registrar presença, clique no botão de entrada para marcar uma entrada atrasada.");
-            return;
-          } else if (lastSheet.entryTime && !lastSheet.leaveTime) {
-            setError("Este funcionário já registrou entrada hoje às " + 
-              formatDateTime(lastSheet.entryTime) + " e ainda não registrou saída.");
-            return;
-          } else if (lastSheet.entryTime && lastSheet.leaveTime) {
-            setError("Este funcionário já completou o registro de ponto hoje (entrada às " + 
-              formatDateTime(lastSheet.entryTime) + " e saída às " + 
-              formatDateTime(lastSheet.leaveTime) + ").");
-            return;
-          }
-        }
-        
-        // Mensagem genérica como fallback
-        setError("Já existe um registro de ponto para este funcionário hoje. Não é possível registrar uma nova entrada.");
-        return;
-      }
-      
-      // Se for uma ausência hoje sem entrada, permite registrar entrada atrasada
-      if (lastSheet && lastSheet.isAbsent === true && isLastLogToday && !lastSheet.entryTime && lastSheet.id) {
-        // Atualiza o registro de falta para entrada atrasada
-        const response = await handleUpdateTimeSheet(lastSheet.id, {
-          entryTime: today.toISOString(),
-        });
-        
-        if (response.error) {
-          if (typeof response.error === 'string' && 
-              response.error.includes("Já existe um registro")) {
-            setError("Não é possível registrar entrada atrasada pois já existe outro registro para hoje.");
-          } else {
+      // Se já tem registro de hoje, verificar o que pode fazer
+      if (todayTimeSheet) {
+        if (todayTimeSheet.isAbsent === true && !todayTimeSheet.entryTime) {
+          // Caso especial: marcou falta mas quer registrar entrada atrasada
+          const response = await handleUpdateTimeSheet(todayTimeSheet.id!, {
+            entryTime: today.toISOString(),
+          });
+          
+          if (response.error) {
             throw new Error(response.error);
           }
+          
+          if (response.timeSheet) {
+            updateTimeSheetInState(workerId, response.timeSheet, 'update');
+          } else {
+            const updatedSheet = {
+              ...todayTimeSheet,
+              entryTime: today.toISOString(),
+              isAbsent: false
+            };
+            updateTimeSheetInState(workerId, updatedSheet, 'update');
+          }
+          
+          setSuccessMessage("Entrada atrasada registrada com sucesso!");
+          return;
+        } else if (todayTimeSheet.entryTime) {
+          setError("Este funcionário já registrou entrada hoje às " + 
+            formatDateTime(todayTimeSheet.entryTime) + ".");
           return;
         }
-        
-        setSuccessMessage("Entrada atrasada registrada com sucesso!");
-        await fetchData();
-        return;
       }
       
-      // Caso não exista registro hoje, cria um novo
+      // Criar novo registro de entrada para hoje
       const response = await handleCreateTimeSheet({
         workerId: workerId,
         date: formatDateForAPI(today),
@@ -761,179 +788,179 @@ const TimeSheetPage: React.FC = () => {
       if (response.error) {
         if (typeof response.error === 'string' && 
             response.error.includes("Já existe um registro")) {
-          setError("Não foi possível registrar entrada pois já existe um registro para hoje. Atualize a página para ver o registro atual.");
+          setError("Não foi possível registrar entrada pois já existe um registro para hoje.");
         } else {
           throw new Error(response.error);
         }
         return;
       }
       
+      // Adicionar novo registro ao estado local
+      if (response.timeSheet) {
+        updateTimeSheetInState(workerId, response.timeSheet, 'create');
+      } else {
+        // Fallback: criar registro local
+        const newTimeSheet: TimeSheet = {
+          id: `temp-${Date.now()}`,
+          workerId: workerId,
+          date: formatDateForAPI(today),
+          entryTime: today.toISOString(),
+          leaveTime: null,
+          hoursWorked: null,
+          absenceType: null,
+          notes: null,
+          isAbsent: false,
+          createdAt: today.toISOString()
+        };
+        updateTimeSheetInState(workerId, newTimeSheet, 'create');
+      }
+      
       setSuccessMessage("Entrada registrada com sucesso!");
       
-      // Atualiza os dados
-      await fetchData();
     } catch (error) {
       console.error("Erro ao registrar entrada:", error);
-      
-      // Mensagem de erro mais amigável e informativa
       const errorMessage = error instanceof Error ? error.message : String(error);
       
       if (errorMessage.includes("Já existe um registro")) {
-        setError("Já existe um registro de ponto para este funcionário hoje. Atualize a página para visualizar o registro atual.");
+        setError("Já existe um registro de ponto para este funcionário hoje.");
       } else {
         setError("Não foi possível registrar a entrada. Erro: " + errorMessage);
       }
+    } finally {
+      setIsSubmitting(false);
     }
-  }, [workerTimeSheets, fetchData, clearMessages]);
+  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState]);
 
-  /**
-   * Handler para registrar saída de um funcionário
-   * @param workerId - ID do funcionário
-   */
+  // Handler para saída
   const handleCheckOut = useCallback(async (workerId: string): Promise<void> => {
+    if (isSubmitting) {
+      console.log('Submissão já em andamento, ignorando saída...');
+      return;
+    }
+
     try {
+      setIsSubmitting(true);
       clearMessages();
-      const now = new Date();
+      
+      const today = new Date();
       const workerSheets = workerTimeSheets[workerId] || [];
       
-      // Encontrar o registro sem saída mais recente
-      const openTimeSheet = workerSheets.find(sheet => 
-        sheet.entryTime && !sheet.leaveTime && !sheet.isAbsent
+      // CORRIGIDO: Buscar apenas o registro de hoje, não o último registro
+      const todayTimeSheet = workerSheets.find(sheet => 
+        isSameDay(today, sheet.entryTime || sheet.date || sheet.createdAt)
       );
       
-      if (openTimeSheet && openTimeSheet.id) {
-        // Verificar se a entrada e saída são de dias diferentes
-        const entryDate = openTimeSheet.entryTime instanceof Date 
-          ? openTimeSheet.entryTime 
-          : new Date(openTimeSheet.entryTime || '');
-        
-        // Se for no mesmo dia, atualiza o registro normalmente
-        if (isSameDay(entryDate, now)) {
-          const response = await handleUpdateTimeSheet(openTimeSheet.id, { 
-            leaveTime: now.toISOString() 
-          });
-          
-          if (response.error) {
-            throw new Error(response.error);
-          }
-          
-          setSuccessMessage("Saída registrada com sucesso!");
-        } else {
-          // Se for em dias diferentes, fechamos o registro anterior e criamos um novo
-          const entryDayEnd = new Date(
-            entryDate.getFullYear(),
-            entryDate.getMonth(),
-            entryDate.getDate(),
-            23, 59, 59
-          );
-          
-          const updateResponse = await handleUpdateTimeSheet(openTimeSheet.id, { 
-            leaveTime: entryDayEnd.toISOString()
-          });
-          
-          if (updateResponse.error) {
-            throw new Error(updateResponse.error);
-          }
-          
-          // Criamos um novo registro para o dia atual
-          const todayStart = new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate(),
-            0, 0, 0
-          );
-          
-          const createResponse = await handleCreateTimeSheet({
-            workerId: workerId,
-            date: formatDateForAPI(now),
-            entryTime: todayStart.toISOString(),
-            leaveTime: now.toISOString(),
-            isAbsent: false
-          });
-          
-          if (createResponse.error) {
-            throw new Error(createResponse.error);
-          }
-          
-          setSuccessMessage("Registros atualizados com sucesso!");
-        }
-      } else {
-        // Fallback - se não houver entrada, cria um registro apenas com saída
-        const today = new Date(now);
-        today.setHours(0, 0, 0, 0);
-        
-        const response = await handleCreateTimeSheet({
-          workerId: workerId,
-          date: formatDateForAPI(now),
-          entryTime: today.toISOString(),
-          leaveTime: today.toISOString(),
-          isAbsent: false
-        });
-        
-        if (response.error) {
-          throw new Error(response.error);
-        }
-        
-        setSuccessMessage("Entrada e saída registradas com sucesso!");
+      // Verificar se existe registro de hoje e se tem entrada sem saída
+      if (!todayTimeSheet) {
+        setError("Este funcionário não possui registro de entrada para hoje.");
+        return;
       }
       
-      // Atualiza os dados
-      await fetchData();
+      if (!todayTimeSheet.entryTime) {
+        setError("Este funcionário precisa registrar entrada antes de registrar saída.");
+        return;
+      }
+      
+      if (todayTimeSheet.leaveTime) {
+        setError("Este funcionário já registrou saída hoje.");
+        return;
+      }
+      
+      if (todayTimeSheet.isAbsent) {
+        setError("Este funcionário foi marcado como ausente hoje.");
+        return;
+      }
+      
+      const response = await handleUpdateTimeSheet(todayTimeSheet.id!, {
+        leaveTime: today.toISOString(),
+      });
+      
+      if (response.error) {
+        throw new Error(response.error);
+      }
+      
+      // Atualizar apenas o registro específico
+      if (response.timeSheet) {
+        updateTimeSheetInState(workerId, response.timeSheet, 'update');
+      } else {
+        const updatedSheet = {
+          ...todayTimeSheet,
+          leaveTime: today.toISOString()
+        };
+        updateTimeSheetInState(workerId, updatedSheet, 'update');
+      }
+      
+      setSuccessMessage("Saída registrada com sucesso!");
+      
     } catch (error) {
       console.error("Erro ao registrar saída:", error);
-      setError(typeof error === 'object' && error !== null && 'message' in error
-        ? String((error as Error).message)
-        : "Não foi possível registrar a saída. Tente novamente.");
+      setError("Não foi possível registrar a saída. Erro: " + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      setIsSubmitting(false);
     }
-  }, [workerTimeSheets, fetchData, clearMessages]);
+  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState]);
 
-  /**
-   * Handler para registrar falta de um funcionário
-   * @param workerId - ID do funcionário
-   */
+  // Handler para falta
   const handleFaltou = useCallback(async (workerId: string): Promise<void> => {
+    if (isSubmitting) {
+      console.log('Submissão já em andamento, ignorando falta...');
+      return;
+    }
+
     try {
+      setIsSubmitting(true);
       clearMessages();
-      const now = new Date();
       
-      // Verificar se já existe um registro para o funcionário nesta data
-      const workerSheets = workerTimeSheets[workerId] || [];
       const today = new Date();
-      const hasEntryToday = workerSheets.some(sheet => 
+      const workerSheets = workerTimeSheets[workerId] || [];
+      
+      const hasAnyTodayRecord = workerSheets.some(sheet => 
         isSameDay(today, sheet.date || sheet.entryTime || sheet.createdAt)
       );
       
-      if (hasEntryToday) {
-        setError("Já existe um registro para este funcionário hoje. Não é possível marcar falta.");
+      if (hasAnyTodayRecord) {
+        setError("Já existe um registro de ponto para este funcionário hoje.");
         return;
       }
       
       const response = await handleCreateTimeSheet({
         workerId: workerId,
-        date: formatDateForAPI(now),
+        date: formatDateForAPI(today),
         isAbsent: true
       });
       
       if (response.error) {
-        // Verifica se a mensagem de erro contém a string específica
-        if (typeof response.error === 'string' && 
-            response.error.includes("Já existe um registro")) {
-          setError("Já existe um registro para este funcionário hoje. Não é possível marcar falta.");
-        } else {
-          throw new Error(response.error);
-        }
-      } else {
-        setSuccessMessage("Falta registrada com sucesso!");
-        // Atualiza os dados
-        await fetchData();
+        throw new Error(response.error);
       }
+      
+      // Adicionar novo registro ao estado local
+      if (response.timeSheet) {
+        updateTimeSheetInState(workerId, response.timeSheet, 'create');
+      } else {
+        const newTimeSheet: TimeSheet = {
+          id: `temp-${Date.now()}`,
+          workerId: workerId,
+          date: formatDateForAPI(today),
+          entryTime: null,
+          leaveTime: null,
+          hoursWorked: null,
+          absenceType: null,
+          notes: null,
+          isAbsent: true,
+          createdAt: today.toISOString()
+        };
+        updateTimeSheetInState(workerId, newTimeSheet, 'create');
+      }
+      
+      setSuccessMessage("Falta registrada com sucesso!");
+      
     } catch (error) {
       console.error("Erro ao registrar falta:", error);
-      setError(typeof error === 'object' && error !== null && 'message' in error
-        ? String((error as Error).message)
-        : "Não foi possível registrar a falta. Tente novamente.");
+      setError("Não foi possível registrar a falta. Erro: " + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      setIsSubmitting(false);
     }
-  }, [workerTimeSheets, fetchData, clearMessages]);
+  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState]);
 
   /**
    * Handler para abrir o modal de histórico de um funcionário

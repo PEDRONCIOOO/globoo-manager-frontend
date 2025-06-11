@@ -207,7 +207,7 @@ export async function handleUploadInvoiceAttachment(formData: FormData): Promise
     }
     
     // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+    const backendUrl = process.env.API_URL || 'http://localhost:4000';
     const url = `${backendUrl}/invoices/${invoiceId}/attachments`;
 
     const response = await fetch(url, {
@@ -281,6 +281,6 @@ export async function handleDeleteInvoiceAttachment(invoiceId: string, attachmen
  * Gera URL para visualização de um anexo de fatura
  */
 export async function getInvoiceAttachmentViewUrl(invoiceId: string, attachmentId: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   return `${baseUrl}/invoices/${invoiceId}/attachments/${attachmentId}/view`;
 }

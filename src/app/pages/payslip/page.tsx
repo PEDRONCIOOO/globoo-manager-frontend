@@ -585,7 +585,7 @@ const PayslipPage: React.FC = () => {
       return;
     }
     
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://globoo-manager-backend-0bb233b58216.herokuapp.com';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     // Adicionar o token como parâmetro de query
     const viewUrl = `${baseUrl}/payslips/${payslipId}/pdf?token=${token}`;
     

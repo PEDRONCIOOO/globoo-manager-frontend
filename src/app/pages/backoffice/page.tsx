@@ -179,7 +179,7 @@ export default function BackofficeIndex() {
 
   // Função para fazer requisições autenticadas
   const apiCall = useCallback(async (endpoint: string, options: RequestInit = {}) => {
-    const response = await fetch(`https://globoo-manager-backend-0bb233b58216.herokuapp.com/${endpoint}`, {
+    const response = await fetch(`http://localhost:4000${endpoint}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
