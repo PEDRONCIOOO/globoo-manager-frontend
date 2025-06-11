@@ -250,6 +250,7 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
         },
         body: JSON.stringify(updateData)
       });
+      console.log(id);
       
       const responseData = await response.json();
       
