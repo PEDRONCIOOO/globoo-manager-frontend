@@ -1,8 +1,6 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/services/api.service';
-import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
 import { ApiResponse } from '@/types/api.type';
 import { 
