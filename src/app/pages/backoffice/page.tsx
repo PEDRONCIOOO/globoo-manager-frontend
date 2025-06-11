@@ -179,7 +179,8 @@ export default function BackofficeIndex() {
 
   // Função para fazer requisições autenticadas
   const apiCall = useCallback(async (endpoint: string, options: RequestInit = {}) => {
-    const response = await fetch(`http://localhost:4000${endpoint}`, {
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const response = await fetch(`${baseUrl}/api${endpoint}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',

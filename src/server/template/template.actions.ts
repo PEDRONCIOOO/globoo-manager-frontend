@@ -86,14 +86,15 @@ export async function getTemplateById(id: string, includeFileData: boolean = fal
 }
 
 /**
- * Cria um novo template - Versão que usa fetch nativo em vez de axios
+ * Cria um novo template - Versão com fetch direto
  */
 export async function handleCreateTemplate(formData: FormData): Promise<ApiResponse> {
   try {
     const token = await getAuthToken();
     
     if (!token) {
-      return { error: "Não autorizado" };
+      console.error('❌ Token não encontrado');
+      return { error: "Não autorizado - faça login novamente" };
     }
 
     // Validações básicas
@@ -113,32 +114,44 @@ export async function handleCreateTemplate(formData: FormData): Promise<ApiRespo
       return { error: "Arquivo é obrigatório" };
     }
 
-    // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'http://localhost:4000';
-    const url = `${backendUrl}/templates`;
+    // URL correta para o backend
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const url = `${backendUrl}/api/templates`;
 
-    // Usar o FormData original diretamente
+    console.log('🌐 Enviando para:', url);
+
+    // Usar fetch direto (como nos documents)
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
         // NÃO adicione Content-Type para FormData
       },
-      body: formData // Use o FormData original
+      body: formData
     });
 
     const responseData = await response.json();
 
     if (!response.ok) {
-      console.error('Erro na resposta da API:', {
+      console.error('❌ Erro na API:', {
         status: response.status,
         statusText: response.statusText,
         data: responseData
       });
+      
+      // Se for erro 401, limpar cookie e redirecionar
+      if (response.status === 401) {
+        return { 
+          error: "Sessão expirada. Faça login novamente."
+        }; 
+      }
+      
       return { 
         error: responseData.message || `Erro ao enviar template: ${response.status}` 
       };
     }
+    
+    console.log('✅ Template criado com sucesso');
     
     // Atualizar cache
     revalidatePath('/pages/template');
@@ -149,7 +162,7 @@ export async function handleCreateTemplate(formData: FormData): Promise<ApiRespo
       message: "Template enviado com sucesso!"
     };
   } catch (error: unknown) {
-    console.error('Erro ao criar template:', error);
+    console.error('❌ Erro ao criar template:', error);
     return { 
       error: error instanceof Error ? error.message : "Erro inesperado ao enviar template"
     };
@@ -171,54 +184,39 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
       return { error: "ID do template é obrigatório" };
     }
     
-    // Se houver arquivo, usar FormData e fetch nativo
+    // Se houver arquivo, usar FormData
     if (file) {
       const formData = new FormData();
       
-      // Adicionar todos os campos ao FormData
+      // Adicionar todos os campos ao FormData (exceto id que vai na URL)
       Object.entries(data).forEach(([key, value]) => {
-        if (value !== undefined) {
+        if (value !== undefined && key !== 'id') {
           formData.append(key, value.toString());
         }
       });
       
       // Adicionar o arquivo
       formData.append('file', file);
-      
-      // URL completa para o backend
-      const backendUrl = process.env.API_URL || 'http://localhost:4000';
-      const url = `${backendUrl}/templates/${data.id}`;
 
-      const response = await fetch(url, {
-        method: 'PUT',
+      // Usar api service em vez de fetch direto
+      const response = await api.put(`/templates/${data.id}`, formData, {
         headers: {
           'Authorization': `Bearer ${token}`,
+          // NÃO adicione Content-Type para FormData
         },
-        body: formData
       });
-
-      const responseData = await response.json();
-
-      if (!response.ok) {
-        console.error('Erro na resposta da API:', {
-          status: response.status,
-          statusText: response.statusText,
-          data: responseData
-        });
-        return { 
-          error: responseData.message || `Erro ao atualizar template: ${response.status}` 
-        };
-      }
       
       revalidatePath('/pages/template');
       return { 
         success: true, 
-        data: responseData.template,
+        data: response.data.template,
         message: "Template atualizado com sucesso!"
       };
     } else {
-      // Se não houver arquivo, enviar como JSON normal com axios
-      const response = await api.put(`/templates/${data.id}`, data, {
+      // Se não houver arquivo, enviar como JSON normal
+      const { id, ...updateData } = data; // Remover id dos dados
+      
+      const response = await api.put(`/templates/${id}`, updateData, {
         headers: getAuthHeaders(token)
       });
       
@@ -234,8 +232,9 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
   }
 }
 
-
-// Exclui um template
+/**
+ * Exclui um template
+ */
 export async function handleDeleteTemplate(id: string): Promise<ApiResponse> {
   try {
     const token = await getAuthToken();
@@ -262,10 +261,10 @@ export async function handleDeleteTemplate(id: string): Promise<ApiResponse> {
   }
 }
 
-
-// Gera URL para visualização de um template
+/**
+ * Gera URL para visualização de um template
+ */
 export async function getTemplateViewUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
-  return `${baseUrl}/templates/${id}/view`;
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  return `${baseUrl}/templates/${id}/view`; // SEM /api para visualização
 }
-

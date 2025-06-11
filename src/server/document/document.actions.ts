@@ -109,8 +109,8 @@ export async function handleCreateDocument(formData: FormData): Promise<ApiRespo
     }    
 
     // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'http://localhost:4000';
-    const url = `${backendUrl}/documents`;
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const url = `${backendUrl}/api/documents`;
 
     // Usar o FormData original diretamente
     const response = await fetch(url, {

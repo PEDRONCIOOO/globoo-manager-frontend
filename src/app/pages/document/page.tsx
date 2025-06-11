@@ -403,7 +403,7 @@ const DocumentsPage: React.FC = () => {
     
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     // Adicionar o token como parâmetro de query
-    const viewUrl = `${baseUrl}/documents/${id}/view?token=${token}`;
+    const viewUrl = `${baseUrl}/api/documents/${id}/view?token=${token}`;
     
     // Abrir em nova aba
     window.open(viewUrl, '_blank');

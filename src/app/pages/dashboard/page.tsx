@@ -362,12 +362,13 @@ export default function DashboardPage() {
   // Função para buscar permissões do usuário do banco de dados - sem dependências externas
   const fetchUserPermissions = useCallback(async (token: string): Promise<string[]> => {
     try {
-      const response = await fetch('http://localhost:4000/permissions/me', {
-        headers: { 
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const response = await fetch(`${baseUrl}/api/permissions/me`, {
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
       
       if (response.ok) {
         const data = await response.json();
