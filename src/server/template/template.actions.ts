@@ -17,7 +17,10 @@ import {
  */
 export async function getTemplates(filters?: TemplateFilters): Promise<TemplatesResponse | null> {
   try {
-    const token = await getAuthToken();
+    // Usar a mesma lógica do middleware
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
     
     if (!token) {
       return null;
@@ -35,20 +38,28 @@ export async function getTemplates(filters?: TemplateFilters): Promise<Templates
     }
     
     const queryString = queryParams.toString();
-    const url = `/templates${queryString ? `?${queryString}` : ''}`;
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const url = `${backendUrl}/api/templates${queryString ? `?${queryString}` : ''}`;
     
-    const response = await api.get(url, {
-      headers: getAuthHeaders(token)
+    // Usar fetch direto com token manual
+    const response = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
     });
     
-    if (response.data && response.data.success) {
-      return {
-        templates: response.data.templates,
-        meta: response.data.meta
-      };
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.success) {
+        return {
+          templates: data.templates,
+          meta: data.meta
+        };
+      }
     }
     
-    console.error('Resposta da API não contém dados válidos:', response.data);
+    console.error('Erro ao buscar templates:', response.status);
     return null;
   } catch (error) {
     console.error('Erro ao buscar templates:', error);
@@ -61,23 +72,34 @@ export async function getTemplates(filters?: TemplateFilters): Promise<Templates
  */
 export async function getTemplateById(id: string, includeFileData: boolean = false): Promise<Template | null> {
   try {
-    const token = await getAuthToken();
+    // Usar a mesma lógica do middleware para obter o token
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
     
     if (!token || !id) {
       return null;
     }
     
-    const url = `/templates/${id}${includeFileData ? '?includeFileData=true' : ''}`;
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const url = `${backendUrl}/api/templates/${id}${includeFileData ? '?includeFileData=true' : ''}`;
     
-    const response = await api.get(url, {
-      headers: getAuthHeaders(token)
+    // Usar fetch direto com token manual
+    const response = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
     });
     
-    if (response.data && response.data.success) {
-      return response.data.template;
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.success) {
+        return data.template;
+      }
     }
     
-    console.error('Resposta da API não contém template válido:', response.data);
+    console.error('Erro ao buscar template por ID:', response.status);
     return null;
   } catch (error) {
     console.error('Erro ao buscar template por ID:', error);
@@ -86,71 +108,61 @@ export async function getTemplateById(id: string, includeFileData: boolean = fal
 }
 
 /**
- * Cria um novo template - Versão com fetch direto
+ * Cria um novo template - Corrigido para enviar tudo de uma vez
  */
 export async function handleCreateTemplate(formData: FormData): Promise<ApiResponse> {
   try {
-    const token = await getAuthToken();
+    // Usar a mesma lógica do middleware para obter o token
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
     
     if (!token) {
-      console.error('❌ Token não encontrado');
+      console.error('❌ Token não encontrado via cookies');
       return { error: "Não autorizado - faça login novamente" };
     }
 
     // Validações básicas
     const name = formData.get('name');
     const description = formData.get('description');
-    const file = formData.get('file');
+    const file = formData.get('file') as File;
+    const category = formData.get('category');
+    const type = formData.get('type');
     
-    if (!name) {
-      return { error: "Nome do template é obrigatório" };
-    }
-    
-    if (!description) {
-      return { error: "Descrição do template é obrigatória" };
-    }
-    
-    if (!file) {
-      return { error: "Arquivo é obrigatório" };
+    if (!name || !description || !file || !category || !type) {
+      return { error: "Todos os campos são obrigatórios" };
     }
 
-    // URL correta para o backend
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    const url = `${backendUrl}/api/templates`;
 
-    console.log('🌐 Enviando para:', url);
+    console.log('📤 Criando template com arquivo em uma única requisição...');
 
-    // Usar fetch direto (como nos documents)
-    const response = await fetch(url, {
+    // Criar FormData com todos os dados incluindo o arquivo
+    const templateFormData = new FormData();
+    templateFormData.append('name', name.toString());
+    templateFormData.append('description', description.toString());
+    templateFormData.append('category', category.toString());
+    templateFormData.append('type', type.toString());
+    templateFormData.append('file', file);
+
+    const response = await fetch(`${backendUrl}/api/templates`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
         // NÃO adicione Content-Type para FormData
       },
-      body: formData
+      body: templateFormData
     });
 
-    const responseData = await response.json();
-
     if (!response.ok) {
-      console.error('❌ Erro na API:', {
-        status: response.status,
-        statusText: response.statusText,
-        data: responseData
-      });
-      
-      // Se for erro 401, limpar cookie e redirecionar
-      if (response.status === 401) {
-        return { 
-          error: "Sessão expirada. Faça login novamente."
-        }; 
-      }
-      
+      const errorData = await response.json();
+      console.error('❌ Erro ao criar template:', errorData);
       return { 
-        error: responseData.message || `Erro ao enviar template: ${response.status}` 
+        error: errorData.message || `Erro ao criar template: ${response.status}` 
       };
     }
-    
+
+    const result = await response.json();
     console.log('✅ Template criado com sucesso');
     
     // Atualizar cache
@@ -158,9 +170,10 @@ export async function handleCreateTemplate(formData: FormData): Promise<ApiRespo
     
     return { 
       success: true, 
-      data: responseData.template,
-      message: "Template enviado com sucesso!"
+      data: result.template,
+      message: "Template criado com sucesso!"
     };
+
   } catch (error: unknown) {
     console.error('❌ Erro ao criar template:', error);
     return { 
@@ -174,7 +187,10 @@ export async function handleCreateTemplate(formData: FormData): Promise<ApiRespo
  */
 export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File): Promise<ApiResponse> {
   try {
-    const token = await getAuthToken();
+    // Usar a mesma lógica do middleware para obter o token
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
     
     if (!token) {
       return { error: "Não autorizado" };
@@ -183,6 +199,9 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
     if (!data.id) {
       return { error: "ID do template é obrigatório" };
     }
+    
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const url = `${backendUrl}/api/templates/${data.id}`;
     
     // Se houver arquivo, usar FormData
     if (file) {
@@ -198,32 +217,54 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
       // Adicionar o arquivo
       formData.append('file', file);
 
-      // Usar api service em vez de fetch direto
-      const response = await api.put(`/templates/${data.id}`, formData, {
+      const response = await fetch(url, {
+        method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
           // NÃO adicione Content-Type para FormData
         },
+        body: formData
       });
+      
+      const responseData = await response.json();
+      
+      if (!response.ok) {
+        return { 
+          error: responseData.message || `Erro ao atualizar template: ${response.status}` 
+        };
+      }
       
       revalidatePath('/pages/template');
       return { 
         success: true, 
-        data: response.data.template,
+        data: responseData.template,
         message: "Template atualizado com sucesso!"
       };
     } else {
       // Se não houver arquivo, enviar como JSON normal
       const { id, ...updateData } = data; // Remover id dos dados
       
-      const response = await api.put(`/templates/${id}`, updateData, {
-        headers: getAuthHeaders(token)
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(updateData)
       });
+      
+      const responseData = await response.json();
+      
+      if (!response.ok) {
+        return { 
+          error: responseData.message || `Erro ao atualizar template: ${response.status}` 
+        };
+      }
       
       revalidatePath('/pages/template');
       return { 
         success: true, 
-        data: response.data.template,
+        data: responseData.template,
         message: "Template atualizado com sucesso!"
       };
     }
@@ -237,7 +278,10 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
  */
 export async function handleDeleteTemplate(id: string): Promise<ApiResponse> {
   try {
-    const token = await getAuthToken();
+    // Usar a mesma lógica do middleware para obter o token
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
     
     if (!token) {
       return { error: "Não autorizado" };
@@ -247,9 +291,24 @@ export async function handleDeleteTemplate(id: string): Promise<ApiResponse> {
       return { error: "ID do template é obrigatório" };
     }
     
-    await api.delete(`/templates/${id}`, {
-      headers: getAuthHeaders(token)
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const url = `${backendUrl}/api/templates/${id}`;
+    
+    // Usar fetch direto com token manual
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
     });
+    
+    if (!response.ok) {
+      const responseData = await response.json();
+      return { 
+        error: responseData.message || `Erro ao excluir template: ${response.status}` 
+      };
+    }
     
     revalidatePath('/pages/template');
     return { 

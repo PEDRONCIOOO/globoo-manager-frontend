@@ -138,10 +138,11 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
           return;
         }
 
-        try {
-          const response = await fetch('http://localhost:4000/permissions/me', {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+        const response = await fetch(`${baseUrl}/api/permissions/me`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
 
           if (response.ok) {
             const data = await response.json();
