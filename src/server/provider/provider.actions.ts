@@ -267,7 +267,7 @@ export async function handleUploadProviderPhoto(id: string, formData: FormData):
     }
 
     // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'http://localhost:4000';
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'https://localhost:4000';
     const url = `${backendUrl}/providers/${id}/photo`;
 
     const response = await fetch(url, {
@@ -340,7 +340,7 @@ export async function handleDeleteProviderPhoto(id: string): Promise<ApiResponse
  * Gera URL para visualização da foto de um prestador
  */
 export async function getProviderPhotoUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   return `${baseUrl}/providers/${id}/photo`;
 }
 

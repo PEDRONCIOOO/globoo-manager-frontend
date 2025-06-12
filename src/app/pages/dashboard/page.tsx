@@ -453,6 +453,20 @@ export default function DashboardPage() {
   const fetchDashboardData = useCallback(async () => {
     console.log("Iniciando fetchDashboardData");
     
+    const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';    
+
+    // Teste de conectividade básico
+    try {
+      const token = getCookieClient();
+      const testResponse = await fetch(`${baseURL}/api`, {
+        method: 'HEAD',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      console.log(`Teste de conectividade: ${testResponse.ok ? 'Sucesso' : 'Falhou'} (${testResponse.status})`);
+    } catch (error) {
+      console.error('Falha ao conectar com a API:', error);
+    }
+
     try {
       const token = getCookieClient();
       if (!token) {

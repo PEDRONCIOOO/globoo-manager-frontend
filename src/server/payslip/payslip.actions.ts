@@ -426,7 +426,7 @@ export async function getPendingPayslips(): Promise<Payslip[]> {
  * Gera URL para visualização do PDF do holerite
  */
 export async function getPayslipPDFViewUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   return `${baseUrl}/payslips/${id}/pdf`;
 }
 
@@ -434,7 +434,7 @@ export async function getPayslipPDFViewUrl(id: string): Promise<string> {
  * Gera URL para download do PDF do holerite
  */
 export async function getPayslipPDFDownloadUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   return `${baseUrl}/payslips/${id}/download`;
 }
 
@@ -454,7 +454,7 @@ export async function handleViewPayslipPDF(payslipId: string) {
     }
 
     // Gerar URL para visualização
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     const pdfUrl = `${baseUrl}/payslips/${payslipId}/pdf`;
 
     return {
@@ -488,7 +488,7 @@ export async function handleDownloadPayslipPDF(id: string, employeeName?: string
     }
 
     // URL completa para o backend
-    const backendUrl = process.env.API_URL || 'http://localhost:4000';
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     const url = `${backendUrl}/payslips/${id}/download`;
 
     const response = await fetch(url, {

@@ -214,6 +214,10 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
       
       // Adicionar o arquivo
       formData.append('file', file);
+      
+      // URL completa para o backend
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const url = `${backendUrl}/templates/${data.id}`;
 
       const response = await fetch(url, {
         method: 'PUT',
@@ -324,5 +328,5 @@ export async function handleDeleteTemplate(id: string): Promise<ApiResponse> {
  */
 export async function getTemplateViewUrl(id: string): Promise<string> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-  return `${baseUrl}/templates/${id}/view`; // SEM /api para visualização
+  return `${baseUrl}/api/templates/${id}/view`;
 }

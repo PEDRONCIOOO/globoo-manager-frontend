@@ -222,7 +222,7 @@ export async function getDocumentsByWorker(workerId: string): Promise<Document[]
  * Gera URL para visualização de um documento
  */
 export async function getDocumentViewUrl(id: string): Promise<string> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:4000';
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
   return `${baseUrl}/documents/${id}/view`;
 }
 

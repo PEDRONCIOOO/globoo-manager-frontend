@@ -33,7 +33,13 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-// Tipos específicos para templates com rótulos amigáveis
+// ============================
+// CONSTANTES E TIPOS
+// ============================
+
+/**
+ * Tipos específicos para templates com rótulos amigáveis
+ */
 const TEMPLATE_DOCUMENT_TYPES = {
   'RG': 'RG',
   'CPF': 'CPF',
@@ -59,16 +65,27 @@ const TEMPLATE_DOCUMENT_TYPES = {
   'OTHER': 'Outro'
 } as const;
 
-// Tipo derivado das chaves do objeto
+/**
+ * Tipo derivado das chaves do objeto TEMPLATE_DOCUMENT_TYPES
+ */
 type TemplateDocumentType = keyof typeof TEMPLATE_DOCUMENT_TYPES;
 
-// Componente de Alerta personalizado para evitar conflitos com o componente do shadcn
+/**
+ * Props para o componente de Alerta personalizado
+ */
 type AlertProps = {
   variant: "success" | "error" | "warning" | "info";
   message: string;
   onClose: () => void;
 };
 
+// ============================
+// COMPONENTES AUXILIARES
+// ============================
+
+/**
+ * Componente de Alerta personalizado para evitar conflitos com o componente do shadcn
+ */
 const Alert = ({ variant, message, onClose }: AlertProps) => {
   const bgColor = {
     success: "bg-green-100 border-green-500 text-green-800 dark:bg-green-900/30 dark:text-green-300 dark:border-green-600",
@@ -90,7 +107,13 @@ const Alert = ({ variant, message, onClose }: AlertProps) => {
   );
 };
 
-// Implementando funções de utilidade
+// ============================
+// FUNÇÕES DE UTILIDADE
+// ============================
+
+/**
+ * Converte bytes para formato legível (KB, MB, GB, etc.)
+ */
 const formatBytes = (bytes: number, decimals = 2): string => {
   if (bytes === 0) return '0 Bytes';
 
@@ -103,6 +126,9 @@ const formatBytes = (bytes: number, decimals = 2): string => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 };
 
+/**
+ * Formata data para o padrão brasileiro
+ */
 const formatDate = (date: Date | string | null | undefined): string => {
   if (!date) return '-';
 
@@ -114,12 +140,16 @@ const formatDate = (date: Date | string | null | undefined): string => {
   });
 };
 
-// Função para obter descrições amigáveis para os tipos de documento
+/**
+ * Obtém descrições amigáveis para os tipos de documento
+ */
 const getDocumentTypeLabel = (type: string): string => {
   return TEMPLATE_DOCUMENT_TYPES[type as TemplateDocumentType] || type;
 };
 
-// Adicione esta função junto com a getDocumentTypeLabel
+/**
+ * Obtém descrições amigáveis para as categorias
+ */
 const getCategoryLabel = (category: string): string => {
   const labels: Record<string, string> = {
     'GENERAL': 'Geral',
@@ -133,8 +163,15 @@ const getCategoryLabel = (category: string): string => {
   return labels[category] || category;
 };
 
+// ============================
+// COMPONENTE PRINCIPAL
+// ============================
+
 const TemplatesPage: React.FC = () => {
-  // Animation variants
+  // ============================
+  // VARIANTES DE ANIMAÇÃO
+  // ============================
+  
   const containerVariants = useMemo(() => ({
     hidden: { opacity: 0 },
     visible: {
@@ -155,7 +192,10 @@ const TemplatesPage: React.FC = () => {
     }
   }), []);
 
-  // Estados
+  // ============================
+  // ESTADOS PRINCIPAIS
+  // ============================
+  
   const [templates, setTemplates] = useState<Template[]>([]);
   const [currentTemplate, setCurrentTemplate] = useState<Template | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -165,10 +205,16 @@ const TemplatesPage: React.FC = () => {
   const [activeSection, setActiveSection] = useState<'list' | 'form' | 'details'>('list');
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  // ============================
+  // ESTADOS DE FILTRO E PAGINAÇÃO
+  // ============================
+  
   const [filters, setFilters] = useState<TemplateFilters>({
     page: 1,
     limit: 10,
   });
+  
   const [paginationMeta, setPaginationMeta] = useState({
     total: 0,
     page: 1,
@@ -176,7 +222,10 @@ const TemplatesPage: React.FC = () => {
     pages: 1
   });
 
-  // Estado do formulário
+  // ============================
+  // ESTADOS DO FORMULÁRIO
+  // ============================
+  
   const [formData, setFormData] = useState<{
     name: string;
     description: string;
@@ -188,24 +237,39 @@ const TemplatesPage: React.FC = () => {
     category: 'GENERAL',
     type: 'OTHER',
   });
+  
   const [file, setFile] = useState<File | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Funções auxiliares com useCallback - movidas para o início do componente
-  const handleError = useCallback((message: string, err: unknown) => {
-    console.error(`${message}:`, err);
+  // ============================
+  // FUNÇÕES AUXILIARES COM CALLBACK
+  // ============================
+  
+  /**
+   * Manipula erros de forma consistente
+   */
+  const handleError = useCallback((message: string, err?: unknown) => {
+    console.error('Error:', err);
     setError(message);
     toast.error("Erro", { description: message });
   }, []);
 
+  /**
+   * Limpa mensagens de erro
+   */
   const clearError = useCallback(() => {
     setError('');
   }, []);
 
-  // Efeito para verificar o tema
+  // ============================
+  // EFEITOS
+  // ============================
+  
+  /**
+   * Efeito para verificar e aplicar o tema
+   */
   useEffect(() => {
-    // Verificar o tema inicial
     const savedTheme = localStorage.getItem('theme');
     const isDark = savedTheme === 'dark' ||
       (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -216,7 +280,6 @@ const TemplatesPage: React.FC = () => {
       document.documentElement.classList.remove('dark');
     }
 
-    // Listener para mudanças de tema
     const handleThemeChange = (e: CustomEvent) => {
       const newTheme = e.detail?.theme || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
       if (newTheme === 'dark') {
@@ -230,7 +293,13 @@ const TemplatesPage: React.FC = () => {
     return () => window.removeEventListener('themeToggled', handleThemeChange as EventListener);
   }, []);
 
-  // Função para buscar templates
+  // ============================
+  // FUNÇÕES DE DADOS
+  // ============================
+  
+  /**
+   * Busca templates do servidor
+   */
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
     try {
@@ -239,23 +308,29 @@ const TemplatesPage: React.FC = () => {
       if (result) {
         setTemplates(result.templates);
         setPaginationMeta(result.meta);
-        setError(''); // Limpar erro diretamente
+        setError('');
       }
     } catch (err) {
-      console.error('Erro ao buscar templates:', err);
-      setError('Erro ao buscar templates');
-      toast.error("Erro", { description: 'Erro ao buscar templates' });
+      handleError('Erro ao buscar templates', err);
     } finally {
       setLoading(false);
     }
-  }, [filters]); // Apenas filters como dependência
+  }, [filters, handleError]);
 
-  // Efeito para carregar templates quando a página carrega ou filtros mudam
+  /**
+   * Efeito para carregar templates quando filtros mudam
+   */
   useEffect(() => {
     fetchTemplates();
-  }, [fetchTemplates]); // fetchTemplates agora é estável
+  }, [fetchTemplates]);
 
-  // Filtragem de templates baseada na busca
+  // ============================
+  // COMPUTAÇÕES DERIVADAS
+  // ============================
+  
+  /**
+   * Filtragem de templates baseada na busca
+   */
   const filteredTemplates = useMemo(() => {
     if (!searchTerm) return templates;
 
@@ -267,7 +342,13 @@ const TemplatesPage: React.FC = () => {
     );
   }, [templates, searchTerm]);
 
-  // Manipulador para alterações nos campos do formulário
+  // ============================
+  // MANIPULADORES DE FORMULÁRIO
+  // ============================
+  
+  /**
+   * Manipula alterações nos campos do formulário
+   */
   const handleFormChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
 
@@ -287,7 +368,9 @@ const TemplatesPage: React.FC = () => {
     });
   }, []);
 
-  // Manipulador para seleção de arquivo
+  /**
+   * Manipula seleção de arquivo
+   */
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) {
@@ -305,7 +388,9 @@ const TemplatesPage: React.FC = () => {
     }
   }, []);
 
-  // Validação do formulário
+  /**
+   * Valida o formulário antes do envio
+   */
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
 
@@ -325,7 +410,13 @@ const TemplatesPage: React.FC = () => {
     return Object.keys(errors).length === 0;
   };
 
-  // Handler para criar um novo template
+  // ============================
+  // MANIPULADORES DE AÇÃO
+  // ============================
+  
+  /**
+   * Inicia o processo de criação de novo template
+   */
   const handleNewTemplate = () => {
     setFormData({
       name: '',
@@ -339,7 +430,9 @@ const TemplatesPage: React.FC = () => {
     setActiveSection('form');
   };
 
-  // Handler para editar um template
+  /**
+   * Inicia o processo de edição de template
+   */
   const handleEdit = useCallback(async (id: string) => {
     try {
       setLoading(true);
@@ -357,8 +450,7 @@ const TemplatesPage: React.FC = () => {
         setActiveSection('form');
       }
       setError('');
-    } catch (err) {
-      console.error('Erro ao buscar template:', err);
+    } catch {
       setError('Erro ao buscar template');
       toast.error("Erro", { description: 'Erro ao buscar template' });
     } finally {
@@ -366,7 +458,9 @@ const TemplatesPage: React.FC = () => {
     }
   }, []);
 
-  // Handler para ver detalhes de um template
+  /**
+   * Visualiza detalhes do template
+   */
   const handleView = useCallback(async (id: string) => {
     try {
       setLoading(true);
@@ -376,8 +470,7 @@ const TemplatesPage: React.FC = () => {
       }
       setActiveSection('details');
       setError('');
-    } catch (err) {
-      console.error('Erro ao buscar template:', err);
+    } catch {
       setError('Erro ao buscar template');
       toast.error("Erro", { description: 'Erro ao buscar template' });
     } finally {
@@ -385,7 +478,9 @@ const TemplatesPage: React.FC = () => {
     }
   }, []);
 
-  // Handler para confirmar exclusão
+  /**
+   * Prepara template para exclusão
+   */
   const handleDelete = useCallback(async (id: string) => {
     try {
       setLoading(true);
@@ -395,8 +490,7 @@ const TemplatesPage: React.FC = () => {
         setIsDeleteModalOpen(true);
       }
       setError('');
-    } catch (err) {
-      console.error('Erro ao buscar template:', err);
+    } catch {
       setError('Erro ao buscar template');
       toast.error("Erro", { description: 'Erro ao buscar template' });
     } finally {
@@ -404,14 +498,15 @@ const TemplatesPage: React.FC = () => {
     }
   }, []);
 
-  // Visualizar template em nova aba
+  /**
+   * Visualiza template em nova aba
+   */
   const handleViewInNewTab = async (id: string) => {
     try {
       // Obter o token do cookie
       const cookies = document.cookie.split(';');
       let token = null;
 
-      // Procurar pelo cookie 'session' que contém o token
       for (let i = 0; i < cookies.length; i++) {
         const cookie = cookies[i].trim();
         if (cookie.startsWith('session=')) {
@@ -425,20 +520,19 @@ const TemplatesPage: React.FC = () => {
         return;
       }
 
-      // Obter a URL base do template
+      // Obter a URL do template e abrir em nova aba
       const viewUrl = await getTemplateViewUrl(id);
-
-      // Adicionar o token como parâmetro de query
       const urlWithToken = `${viewUrl}?token=${token}`;
-
-      // Abrir em nova aba
       window.open(urlWithToken, '_blank');
-    } catch (error) {
-      handleError('Erro ao visualizar template', error);
+    } catch (err) {
+      handleError('Erro ao visualizar template');
+      console.error('Error viewing template:', err);
     }
   };
 
-  // Função para resetar o formulário
+  /**
+   * Reseta o formulário para estado inicial
+   */
   const resetForm = () => {
     setFormData({
       name: '',
@@ -452,9 +546,11 @@ const TemplatesPage: React.FC = () => {
     setActiveSection('list');
   };
 
-  // Função para enviar o formulário (criar/editar template)
+  /**
+   * Envia o formulário (criar/editar template)
+   */
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault(); // Previne o reload da página
+    e.preventDefault();
     
     if (!validateForm()) return;
 
@@ -482,7 +578,7 @@ const TemplatesPage: React.FC = () => {
           setSuccessMessage(result.message || 'Template criado com sucesso!');
           toast.success("Sucesso", { description: result.message || 'Template criado com sucesso!' });
           resetForm();
-          await fetchTemplates(); // Await para garantir que os dados sejam atualizados
+          await fetchTemplates();
         }
       } else {
         // Modo de edição
@@ -509,7 +605,7 @@ const TemplatesPage: React.FC = () => {
           setSuccessMessage('Template atualizado com sucesso!');
           toast.success("Sucesso", { description: 'Template atualizado com sucesso!' });
           resetForm();
-          await fetchTemplates(); // Await para garantir que os dados sejam atualizados
+          await fetchTemplates();
         }
       }
     } catch (err) {
@@ -519,7 +615,9 @@ const TemplatesPage: React.FC = () => {
     }
   };
 
-  // Handler para confirmar exclusão
+  /**
+   * Confirma e executa exclusão do template
+   */
   const handleDeleteConfirm = async () => {
     if (!currentTemplate) return;
 
@@ -545,7 +643,13 @@ const TemplatesPage: React.FC = () => {
     }
   };
 
-  // Renderização condicional das seções
+  // ============================
+  // FUNÇÕES DE RENDERIZAÇÃO
+  // ============================
+  
+  /**
+   * Renderização condicional do conteúdo principal
+   */
   const renderContent = () => {
     if (loading && templates.length === 0 && activeSection === 'list') {
       return (
@@ -567,7 +671,9 @@ const TemplatesPage: React.FC = () => {
     }
   };
 
-  // Renderizar lista de templates
+  /**
+   * Renderiza a lista de templates
+   */
   const renderTemplatesList = () => {
     return (
       <Card className="border-0 shadow-none">
@@ -576,7 +682,7 @@ const TemplatesPage: React.FC = () => {
             <h2 className="text-xl font-semibold text-stone-800 dark:text-gray-100">Lista de Templates</h2>
 
             <div className="flex items-center gap-3 w-full sm:w-auto">
-              {/* Search Bar */}
+              {/* Barra de Busca */}
               <div className="relative flex-grow sm:flex-grow-0">
                 <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
                   <MagnifyingGlassIcon className="h-5 w-5 text-stone-400 dark:text-gray-500" />
@@ -590,7 +696,7 @@ const TemplatesPage: React.FC = () => {
                 />
               </div>
 
-              {/* New Template Button */}
+              {/* Botão Novo Template */}
               <motion.button
                 className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap"
                 onClick={handleNewTemplate}
@@ -635,84 +741,99 @@ const TemplatesPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-gray-800 divide-y divide-stone-200 dark:divide-gray-700">
-                  {filteredTemplates.map((template, index) => (
-                    <motion.tr
-                      key={template.id}
-                      className="hover:bg-stone-50 dark:hover:bg-gray-700/50 transition-colors"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                    >
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-stone-900 dark:text-gray-100">{template.name}</div>
-                        <div className="text-xs text-stone-500 dark:text-gray-400">{template.description}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">
-                          {getDocumentTypeLabel(String(template.type))}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">{getCategoryLabel(template.category || "GENERAL")}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">{template.format?.toUpperCase() || "-"}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-stone-500 dark:text-gray-400">{formatBytes(template.fileSize || 0)}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
-                        <div className="flex justify-center space-x-3">
-                          <motion.button
-                            onClick={() => handleView(template.id)}
-                            className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
-                            title="Ver detalhes"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <EyeIcon className="h-5 w-5" />
-                          </motion.button>
-                          <motion.button
-                            onClick={() => handleViewInNewTab(template.id)}
-                            className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300"
-                            title="Visualizar arquivo"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <DocumentArrowDownIcon className="h-5 w-5" />
-                          </motion.button>
-                          <motion.button
-                            onClick={() => handleEdit(template.id)}
-                            className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
-                            title="Editar"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <PencilIcon className="h-5 w-5" />
-                          </motion.button>
-                          <motion.button
-                            onClick={() => handleDelete(template.id)}
-                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
-                            title="Excluir"
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
-                          >
-                            <TrashIcon className="h-5 w-5" />
-                          </motion.button>
-                        </div>
-                      </td>
-                    </motion.tr>
-                  ))}
+                  {filteredTemplates.map((template, index) => {
+                    // Criar key única e robusta
+                    const uniqueKey = template.id && template.id.trim() !== '' 
+                      ? `template-${template.id}` 
+                      : `template-fallback-${index}-${template.name?.replace(/\s+/g, '-') || 'unnamed'}`;
+                      
+                    return (
+                      <motion.tr
+                        key={uniqueKey}
+                        className="hover:bg-stone-50 dark:hover:bg-gray-700/50 transition-colors"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.05 }}
+                      >
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-stone-900 dark:text-gray-100">{template.name}</div>
+                          <div className="text-xs text-stone-500 dark:text-gray-400">{template.description}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">
+                            {getDocumentTypeLabel(String(template.type))}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">{getCategoryLabel(template.category || "GENERAL")}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">{template.format?.toUpperCase() || "-"}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-stone-500 dark:text-gray-400">{formatBytes(template.fileSize || 0)}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
+                          <div className="flex justify-center space-x-3">
+                            {/* Botão Ver Detalhes */}
+                            <motion.button
+                              onClick={() => handleView(template.id)}
+                              className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
+                              title="Ver detalhes"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <EyeIcon className="h-5 w-5" />
+                            </motion.button>
+                            
+                            {/* Botão Visualizar Arquivo */}
+                            <motion.button
+                              onClick={() => handleViewInNewTab(template.id)}
+                              className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300"
+                              title="Visualizar arquivo"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <DocumentArrowDownIcon className="h-5 w-5" />
+                            </motion.button>
+                            
+                            {/* Botão Editar */}
+                            <motion.button
+                              onClick={() => handleEdit(template.id)}
+                              className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                              title="Editar"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <PencilIcon className="h-5 w-5" />
+                            </motion.button>
+                            
+                            {/* Botão Excluir */}
+                            <motion.button
+                              onClick={() => handleDelete(template.id)}
+                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                              title="Excluir"
+                              whileHover={{ scale: 1.15 }}
+                              whileTap={{ scale: 0.9 }}
+                            >
+                              <TrashIcon className="h-5 w-5" />
+                            </motion.button>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </CardContent>
 
-        {/* Paginação - código mantido */}
+        {/* Seção de Paginação */}
         {filteredTemplates.length > 0 && paginationMeta.pages > 1 && (
           <CardFooter className="border-t border-stone-200 dark:border-gray-700">
             <div className="w-full flex items-center justify-between">
+              {/* Paginação Mobile */}
               <div className="flex-1 flex justify-between sm:hidden">
                 <Button
                   onClick={() => setFilters({ ...filters, page: filters.page && filters.page > 1 ? filters.page - 1 : 1 })}
@@ -731,6 +852,8 @@ const TemplatesPage: React.FC = () => {
                   Próxima
                 </Button>
               </div>
+              
+              {/* Paginação Desktop */}
               <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm text-stone-700 dark:text-gray-300">
@@ -743,6 +866,7 @@ const TemplatesPage: React.FC = () => {
                 </div>
                 <div>
                   <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Paginação">
+                    {/* Botão Página Anterior */}
                     <Button
                       onClick={() => setFilters({ ...filters, page: (filters.page || 1) > 1 ? (filters.page || 1) - 1 : 1 })}
                       disabled={!filters.page || filters.page <= 1}
@@ -752,12 +876,12 @@ const TemplatesPage: React.FC = () => {
                       &laquo;
                     </Button>
 
-                    {/* Páginas */}
+                    {/* Números das Páginas */}
                     {Array.from({ length: Math.min(5, paginationMeta.pages) }, (_, i) => {
                       const pageNum = i + 1;
                       return (
                         <Button
-                          key={i}
+                          key={`page-${pageNum}`}
                           onClick={() => setFilters({ ...filters, page: pageNum })}
                           variant={pageNum === (filters.page || 1) ? "default" : "outline"}
                           className={`relative inline-flex items-center px-4 py-2 ${pageNum === (filters.page || 1)
@@ -770,6 +894,7 @@ const TemplatesPage: React.FC = () => {
                       );
                     })}
 
+                    {/* Botão Próxima Página */}
                     <Button
                       onClick={() => setFilters({ ...filters, page: (filters.page || 1) + 1 })}
                       disabled={!filters.page || filters.page >= paginationMeta.pages}
@@ -788,7 +913,9 @@ const TemplatesPage: React.FC = () => {
     );
   };
 
-  // Renderizar formulário de template
+  /**
+   * Renderiza o formulário de template (criar/editar)
+   */
   const renderTemplateForm = () => {
     return (
       <Card className="border-0 shadow-none">
@@ -811,7 +938,7 @@ const TemplatesPage: React.FC = () => {
         <CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Nome do Template */}
+              {/* Campo Nome do Template */}
               <div className="space-y-2">
                 <label htmlFor="name" className="text-sm font-medium text-stone-700 dark:text-gray-300 block">
                   Nome do Template <span className="text-red-500 dark:text-red-400">*</span>
@@ -830,7 +957,7 @@ const TemplatesPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Tipo de Template */}
+              {/* Campo Tipo de Template */}
               <div className="space-y-2">
                 <label htmlFor="type" className="text-sm font-medium text-stone-700 dark:text-gray-300 block">
                   Tipo de Documento <span className="text-red-500 dark:text-red-400">*</span>
@@ -844,7 +971,7 @@ const TemplatesPage: React.FC = () => {
                   required
                 >
                   {Object.entries(TEMPLATE_DOCUMENT_TYPES).map(([value, label]) => (
-                    <option key={value} value={value}>
+                    <option key={`doc-type-${value}`} value={value}>
                       {label}
                     </option>
                   ))}
@@ -854,7 +981,7 @@ const TemplatesPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Categoria */}
+              {/* Campo Categoria */}
               <div className="space-y-2">
                 <label htmlFor="category" className="text-sm font-medium text-stone-700 dark:text-gray-300 block">
                   Categoria
@@ -866,16 +993,16 @@ const TemplatesPage: React.FC = () => {
                   onChange={handleFormChange}
                   className="w-full px-3 py-2 rounded-md border border-stone-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400"
                 >
-                  <option value="GENERAL">Geral</option>
-                  <option value="CONTRACT">Contratual</option>
-                  <option value="PERSONAL">Pessoal</option>
-                  <option value="FINANCIAL">Financeiro</option>
-                  <option value="TRAINING">Treinamento</option>
-                  <option value="HEALTH">Saúde</option>
+                  <option key="category-general" value="GENERAL">Geral</option>
+                  <option key="category-contract" value="CONTRACT">Contratual</option>
+                  <option key="category-personal" value="PERSONAL">Pessoal</option>
+                  <option key="category-financial" value="FINANCIAL">Financeiro</option>
+                  <option key="category-training" value="TRAINING">Treinamento</option>
+                  <option key="category-health" value="HEALTH">Saúde</option>
                 </select>
               </div>
 
-              {/* Arquivo - apenas no modo de criação ou edição com arquivo */}
+              {/* Campo de Arquivo */}
               {(formMode === 'create' || (formMode === 'edit' && file)) && (
                 <div className="space-y-2">
                   <label htmlFor="file" className="text-sm font-medium text-stone-700 dark:text-gray-300 block">
@@ -900,7 +1027,7 @@ const TemplatesPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Descrição - span full */}
+              {/* Campo Descrição - ocupa toda a largura */}
               <div className="space-y-2 md:col-span-2">
                 <label htmlFor="description" className="text-sm font-medium text-stone-700 dark:text-gray-300 block">
                   Descrição
@@ -920,16 +1047,19 @@ const TemplatesPage: React.FC = () => {
 
         <CardFooter className="border-t border-stone-200 dark:border-gray-700">
           <div className="flex justify-end space-x-3 w-full">
+            {/* Botão Cancelar */}
             <Button
-              type="button" // Especifica que não é submit
+              type="button"
               onClick={() => setActiveSection('list')}
               variant="secondary"
               className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
             >
               Cancelar
             </Button>
+            
+            {/* Botão Salvar */}
             <Button
-              type="button" // Muda para button ao invés de submit
+              type="button"
               onClick={handleSubmit}
               disabled={loading}
               className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
@@ -949,11 +1079,13 @@ const TemplatesPage: React.FC = () => {
     );
   };
 
-  // Renderizar detalhes de um template
+  /**
+   * Renderiza os detalhes de um template
+   */
   const renderTemplateDetails = () => {
     if (!currentTemplate) return null;
 
-    // Item de informação reutilizável
+    // Componente de item de informação reutilizável
     const InfoItem = ({ label, value }: { label: string, value: React.ReactNode }) => (
       <div className="py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 border-b border-stone-200 dark:border-gray-700 last:border-b-0">
         <dt className="text-sm font-medium text-stone-500 dark:text-gray-400">{label}</dt>
@@ -1001,6 +1133,7 @@ const TemplatesPage: React.FC = () => {
 
         <CardFooter className="bg-stone-50 dark:bg-gray-900 border-t border-stone-200 dark:border-gray-700">
           <div className="flex justify-end space-x-3 w-full">
+            {/* Botão Excluir */}
             <Button
               onClick={() => handleDelete(currentTemplate.id)}
               variant="destructive"
@@ -1008,6 +1141,8 @@ const TemplatesPage: React.FC = () => {
             >
               Excluir
             </Button>
+            
+            {/* Botão Visualizar */}
             <Button
               onClick={() => handleViewInNewTab(currentTemplate.id)}
               variant="secondary"
@@ -1015,6 +1150,8 @@ const TemplatesPage: React.FC = () => {
             >
               Visualizar
             </Button>
+            
+            {/* Botão Editar */}
             <Button
               onClick={() => handleEdit(currentTemplate.id)}
               className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
@@ -1027,6 +1164,10 @@ const TemplatesPage: React.FC = () => {
     );
   };
 
+  // ============================
+  // RENDER PRINCIPAL
+  // ============================
+  
   return (
     <motion.div
       className="p-6 min-h-screen bg-stone-50 dark:bg-gray-950"
@@ -1034,13 +1175,13 @@ const TemplatesPage: React.FC = () => {
       animate="visible"
       variants={containerVariants}
     >
-      {/* Page header */}
+      {/* Cabeçalho da Página */}
       <motion.div variants={itemVariants} className="mb-6">
         <h1 className="text-3xl font-bold text-stone-800 dark:text-white">Gerenciamento de Templates</h1>
         <p className="text-stone-500 dark:text-gray-400 mt-1">Crie, visualize e gerencie templates de documentos</p>
       </motion.div>
 
-      {/* Mensagens de sucesso/erro */}
+      {/* Mensagens de Sucesso/Erro */}
       <AnimatePresence>
         {successMessage && (
           <motion.div
@@ -1075,7 +1216,7 @@ const TemplatesPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Main content */}
+      {/* Conteúdo Principal */}
       <motion.div
         variants={itemVariants}
         className="bg-white rounded-xl shadow-lg overflow-hidden border border-stone-100 dark:border-gray-800 dark:bg-gray-900"
@@ -1083,7 +1224,7 @@ const TemplatesPage: React.FC = () => {
         {renderContent()}
       </motion.div>
 
-      {/* Modal de confirmação de exclusão - Usando Dialog */}
+      {/* Modal de Confirmação de Exclusão */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="text-center">
@@ -1112,6 +1253,7 @@ const TemplatesPage: React.FC = () => {
           </DialogHeader>
 
           <DialogFooter className="flex justify-end space-x-3 sm:space-x-2">
+            {/* Botão Cancelar */}
             <Button
               variant="secondary"
               onClick={() => setIsDeleteModalOpen(false)}
@@ -1120,6 +1262,7 @@ const TemplatesPage: React.FC = () => {
               Cancelar
             </Button>
 
+            {/* Botão Confirmar Exclusão */}
             <Button
               variant="destructive"
               onClick={handleDeleteConfirm}
