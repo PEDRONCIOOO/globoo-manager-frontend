@@ -208,7 +208,7 @@ export async function handleUploadInvoiceAttachment(formData: FormData): Promise
     
     // URL completa para o backend
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    const url = `${backendUrl}/invoices/${invoiceId}/attachments`;
+    const url = `${backendUrl}/api/invoices/${invoiceId}/attachments`;
 
     const response = await fetch(url, {
       method: 'POST',

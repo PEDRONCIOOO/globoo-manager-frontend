@@ -217,7 +217,7 @@ export async function handleUpdateTemplate(data: UpdateTemplateDTO, file?: File)
       
       // URL completa para o backend
       const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-      const url = `${backendUrl}/templates/${data.id}`;
+      const url = `${backendUrl}/api/templates/${data.id}`; 
 
       const response = await fetch(url, {
         method: 'PUT',
