@@ -282,5 +282,5 @@ export async function handleDeleteInvoiceAttachment(invoiceId: string, attachmen
  */
 export async function getInvoiceAttachmentViewUrl(invoiceId: string, attachmentId: string): Promise<string> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-  return `${baseUrl}/invoices/${invoiceId}/attachments/${attachmentId}/view`;
+  return `${baseUrl}/api/invoices/${invoiceId}/attachments/${attachmentId}/view`;
 }

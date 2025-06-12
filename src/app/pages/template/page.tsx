@@ -99,7 +99,7 @@ const Alert = ({ variant, message, onClose }: AlertProps) => {
       <span>{message}</span>
       <button
         onClick={onClose}
-        className="text-stone-500 hover:text-stone-700 dark:text-gray-400 dark:hover:text-gray-200"
+        className="text-stone-500 hover:text-stone-700 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
       >
         <XMarkIcon className="h-5 w-5" />
       </button>
@@ -698,7 +698,7 @@ const TemplatesPage: React.FC = () => {
 
               {/* Botão Novo Template */}
               <motion.button
-                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap"
+                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 onClick={handleNewTemplate}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.95 }}
@@ -778,7 +778,7 @@ const TemplatesPage: React.FC = () => {
                             {/* Botão Ver Detalhes */}
                             <motion.button
                               onClick={() => handleView(template.id)}
-                              className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
+                              className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300 cursor-pointer"
                               title="Ver detalhes"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -789,7 +789,7 @@ const TemplatesPage: React.FC = () => {
                             {/* Botão Visualizar Arquivo */}
                             <motion.button
                               onClick={() => handleViewInNewTab(template.id)}
-                              className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300"
+                              className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer"
                               title="Visualizar arquivo"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -800,7 +800,7 @@ const TemplatesPage: React.FC = () => {
                             {/* Botão Editar */}
                             <motion.button
                               onClick={() => handleEdit(template.id)}
-                              className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                              className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
                               title="Editar"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -811,7 +811,7 @@ const TemplatesPage: React.FC = () => {
                             {/* Botão Excluir */}
                             <motion.button
                               onClick={() => handleDelete(template.id)}
-                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 cursor-pointer"
                               title="Excluir"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -926,7 +926,7 @@ const TemplatesPage: React.FC = () => {
             </CardTitle>
             <motion.button
               onClick={() => setActiveSection('list')}
-              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 transition-colors cursor-pointer"
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
             >
@@ -1052,7 +1052,7 @@ const TemplatesPage: React.FC = () => {
               type="button"
               onClick={() => setActiveSection('list')}
               variant="secondary"
-              className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+              className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 cursor-pointer"
             >
               Cancelar
             </Button>
@@ -1062,7 +1062,7 @@ const TemplatesPage: React.FC = () => {
               type="button"
               onClick={handleSubmit}
               disabled={loading}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               {loading ? (
                 <div className="flex items-center">
@@ -1107,7 +1107,7 @@ const TemplatesPage: React.FC = () => {
             </div>
             <motion.button
               onClick={() => setActiveSection('list')}
-              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300"
+              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 cursor-pointer"
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
             >
@@ -1137,7 +1137,7 @@ const TemplatesPage: React.FC = () => {
             <Button
               onClick={() => handleDelete(currentTemplate.id)}
               variant="destructive"
-              className="bg-red-500 hover:bg-red-600 text-white dark:bg-red-600 dark:hover:bg-red-700"
+              className="bg-red-500 hover:bg-red-600 text-white dark:bg-red-600 dark:hover:bg-red-700 cursor-pointer"
             >
               Excluir
             </Button>
@@ -1146,7 +1146,7 @@ const TemplatesPage: React.FC = () => {
             <Button
               onClick={() => handleViewInNewTab(currentTemplate.id)}
               variant="secondary"
-              className="bg-green-500 hover:bg-green-600 text-white dark:bg-green-600 dark:hover:bg-green-700"
+              className="bg-green-500 hover:bg-green-600 text-white dark:bg-green-600 dark:hover:bg-green-700 cursor-pointer"
             >
               Visualizar
             </Button>
@@ -1154,7 +1154,7 @@ const TemplatesPage: React.FC = () => {
             {/* Botão Editar */}
             <Button
               onClick={() => handleEdit(currentTemplate.id)}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               Editar
             </Button>
@@ -1258,6 +1258,7 @@ const TemplatesPage: React.FC = () => {
               variant="secondary"
               onClick={() => setIsDeleteModalOpen(false)}
               disabled={loading}
+              className='cursor-pointer'
             >
               Cancelar
             </Button>
@@ -1267,6 +1268,7 @@ const TemplatesPage: React.FC = () => {
               variant="destructive"
               onClick={handleDeleteConfirm}
               disabled={loading}
+              className='cursor-pointer'
             >
               {loading ? (
                 <div className="flex items-center">

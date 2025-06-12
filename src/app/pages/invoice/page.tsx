@@ -416,7 +416,7 @@ export default function InvoicePage() {
 
     // Construir URL diretamente como no Document
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    const viewUrl = `${baseUrl}/invoices/${invoiceId}/attachments/${attachmentId}/view?token=${token}`;
+    const viewUrl = `${baseUrl}/api/invoices/${invoiceId}/attachments/${attachmentId}/view?token=${token}`;
 
     // Abrir em nova aba
     window.open(viewUrl, '_blank');
@@ -592,7 +592,7 @@ export default function InvoicePage() {
 
               {/* New Invoice Button */}
               <motion.button
-                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap"
+                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer" 
                 onClick={handleNewInvoice}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.95 }}
@@ -681,7 +681,7 @@ export default function InvoicePage() {
                         <div className="flex justify-center space-x-3">
                           <motion.button
                             onClick={() => handleViewInvoice(invoice.id)}
-                            className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
+                            className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300 cursor-pointer"
                             title="Ver detalhes"
                             whileHover={{ scale: 1.15 }}
                             whileTap={{ scale: 0.9 }}
@@ -697,7 +697,7 @@ export default function InvoicePage() {
                                 toast.error("Esta fatura não possui anexos");
                               }
                             }}
-                            className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300"
+                            className="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer"
                             title="Visualizar nota fiscal"
                             whileHover={{ scale: 1.15 }}
                             whileTap={{ scale: 0.9 }}
@@ -707,7 +707,7 @@ export default function InvoicePage() {
 
                           <motion.button
                             onClick={() => handleEditInvoice(invoice.id)}
-                            className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                            className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
                             title="Editar"
                             whileHover={{ scale: 1.15 }}
                             whileTap={{ scale: 0.9 }}
@@ -720,7 +720,7 @@ export default function InvoicePage() {
                               setCurrentInvoice(invoice);
                               setIsDeleteModalOpen(true);
                             }}
-                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 cursor-pointer"
                             title="Excluir"
                             whileHover={{ scale: 1.15 }}
                             whileTap={{ scale: 0.9 }}
@@ -827,7 +827,7 @@ export default function InvoicePage() {
             </CardTitle>
             <motion.button
               onClick={() => setActiveSection('list')}
-              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 transition-colors cursor-pointer"
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
             >
@@ -1130,14 +1130,14 @@ export default function InvoicePage() {
               type="button"
               onClick={() => setActiveSection('list')}
               variant="secondary"
-              className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+              className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 cursor-pointer"
             >
               Cancelar
             </Button>
             <Button
               onClick={handleFormSubmit}
               disabled={loading}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               {loading ? (
                 <div className="flex items-center">
@@ -1180,7 +1180,7 @@ export default function InvoicePage() {
             </div>
             <motion.button
               onClick={() => setActiveSection('list')}
-              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300"
+              className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 cursor-pointer"
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
             >
@@ -1254,7 +1254,7 @@ export default function InvoicePage() {
                           onClick={() => handleViewInvoiceAttachmentInNewTab(currentInvoice.id, attachment.id)}
                           variant="outline"
                           size="sm"
-                          className="dark:border-gray-600 dark:text-gray-300"
+                          className="dark:border-gray-600 dark:text-gray-300 cursor-pointer"
                         >
                           <DocumentArrowDownIcon className="h-4 w-4 mr-2" />
                           Visualizar
@@ -1273,13 +1273,13 @@ export default function InvoicePage() {
             <Button
               onClick={() => setIsDeleteModalOpen(true)}
               variant="destructive"
-              className="bg-red-500 hover:bg-red-600 text-white dark:bg-red-600 dark:hover:bg-red-700"
+              className="bg-red-500 hover:bg-red-600 text-white dark:bg-red-600 dark:hover:bg-red-700 cursor-pointer"
             >
               Excluir
             </Button>
             <Button
               onClick={() => handleEditInvoice(currentInvoice.id)}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               Editar
             </Button>

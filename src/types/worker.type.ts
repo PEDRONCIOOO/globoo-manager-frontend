@@ -22,7 +22,7 @@ export interface Worker {
   department: string;
   status: WorkerStatus;
   createdAt: Date | string;
-  updatedAt: Date | string;
+  updatedAt: Date | string;  
 }
 
 export interface CreateWorkerData {

@@ -408,3 +408,30 @@ export async function handleApplyBenefitToMultiplePayslips(
   
   return results;
 }
+
+/**
+ * Busca benefícios por funcionário
+ */
+export async function getBenefitsByWorker(workerId: string): Promise<Benefit[]> {
+  try {
+    const token = await getAuthToken();
+    
+    if (!token || !workerId) {
+      return [];
+    }
+    
+    const response = await api.get(`/benefits/worker/${workerId}`, {
+      headers: getAuthHeaders(token)
+    });
+    
+    if (response.data && response.data.success) {
+      return response.data.benefits || [];
+    }
+    
+    console.error('Resposta da API não contém benefícios válidos:', response.data);
+    return [];
+  } catch (error) {
+    console.error('Erro ao buscar benefícios do funcionário:', error);
+    return [];
+  }
+}

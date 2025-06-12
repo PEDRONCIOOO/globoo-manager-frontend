@@ -690,7 +690,7 @@ export default function WorkersPage() {
 
             {/* New Worker Button */}
             <motion.button
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 px-4 flex items-center py-2 rounded-lg text-[14px] gap-2 text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
               onClick={handleNewWorker}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.95 }}
@@ -771,7 +771,7 @@ export default function WorkersPage() {
                           <div className="flex justify-center space-x-3">
                             <motion.button
                               onClick={() => handleViewWorker(worker.id)}
-                              className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300"
+                              className="text-cyan-600 hover:text-cyan-900 dark:text-cyan-400 dark:hover:text-cyan-300 cursor-pointer"
                               title="Ver detalhes"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -780,7 +780,7 @@ export default function WorkersPage() {
                             </motion.button>
                             <motion.button
                               onClick={() => handleEditWorker(worker.id)}
-                              className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                              className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
                               title="Editar"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -792,7 +792,7 @@ export default function WorkersPage() {
                                 fetchWorkerById(worker.id);
                                 setIsDeleteModalOpen(true);
                               }}
-                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 cursor-pointer"
                               title="Excluir"
                               whileHover={{ scale: 1.15 }}
                               whileTap={{ scale: 0.9 }}
@@ -826,7 +826,7 @@ export default function WorkersPage() {
           </h2>
           <motion.button
             onClick={() => setActiveSection('list')}
-            className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+            className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 transition-colors cursor-pointer"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
           >
@@ -995,13 +995,13 @@ export default function WorkersPage() {
             <Button
               type="button"
               onClick={() => setActiveSection('list')}
-              className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+              className="bg-stone-200 hover:bg-stone-300 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 cursor-pointer"
             >
               Cancelar
             </Button>
             <Button
               type="submit"
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
               disabled={loading}
             >
               {loading ? (
