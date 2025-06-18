@@ -6,8 +6,8 @@ import ProtectedLayout from '@/components/auth/providers'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Globoo RH',
-  description: 'Sistema de Gestão de Recursos Humanos da Globoo',
+  title: 'Globoo Admin',
+  description: 'Sistema de Gestão Administrativa da Globoo',
 }
 
 export default function RootLayout({
