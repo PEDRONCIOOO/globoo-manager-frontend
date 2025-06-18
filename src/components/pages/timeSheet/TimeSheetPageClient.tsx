@@ -13,7 +13,7 @@ import {
 } from "@/servers/timeSheet/timeSheet.actions";
 
 // Importar componentes separados
-import { Alert } from "@/components/ui/Alert";
+import { Alert } from "@/components/ui/alert";
 import { WorkerRow } from "@/components/pages/timeSheet/WorkerRow";
 import { LogHistoryModal } from "@/components/pages/timeSheet/LogHistoryModal";
 import { AbsenceReasonModal } from "@/components/pages/timeSheet/AbsenceReasonModal";
