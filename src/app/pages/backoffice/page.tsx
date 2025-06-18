@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { UserCog, Users, Shield, Edit, Trash2, Plus, ArrowLeft } from "lucide-react";
+import { UserCog, Users, Shield, Edit, Trash2, Plus, ArrowLeft, Clock } from "lucide-react";
 import { XMarkIcon } from '@heroicons/react/24/outline';
+// Importar o componente TimeSheet
+import TimesheetManager from "@/components/pages/backoffice/timeSheet/timeSheet";
 import {
   Dialog,
   DialogContent,
@@ -580,7 +582,7 @@ export default function BackofficeIndex() {
           </motion.div>
 
           {/* Módulos disponíveis */}
-          <motion.div variants={itemVariants} className="grid gap-6 sm:grid-cols-2">
+          <motion.div variants={itemVariants} className="grid gap-6 sm:grid-cols-3">
             <motion.div variants={itemVariants}>
               <Card className="overflow-hidden shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800">
                 <CardHeader className="pb-3">
@@ -596,7 +598,7 @@ export default function BackofficeIndex() {
                     Adicionar, editar e remover usuários do sistema
                   </CardDescription>
                   <Button
-                    className="w-full bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 transition-colors"
+                    className="w-full bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 transition-colors cursor-pointer"
                     onClick={() => setCurrentSection('users')}
                   >
                     Acessar
@@ -620,8 +622,32 @@ export default function BackofficeIndex() {
                     Gerenciar perfis e grupos de usuários
                   </CardDescription>
                   <Button
-                    className="w-full bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 transition-colors"
+                    className="w-full bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 transition-colors cursor-pointer"
                     onClick={() => setCurrentSection('profiles')}
+                  >
+                    Acessar
+                  </Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            <motion.div variants={itemVariants}>
+              <Card className="overflow-hidden shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-2 rounded-md bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300">
+                      <Clock className="h-5 w-5" />
+                    </div>
+                    <CardTitle className="text-stone-800 dark:text-white">Controle de Ponto</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <CardDescription className="min-h-[40px] text-stone-600 dark:text-gray-400">
+                    Gerenciar registros de ponto dos funcionários
+                  </CardDescription>
+                  <Button
+                    className="w-full bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 transition-colors cursor-pointer"
+                    onClick={() => setCurrentSection('timesheet')}
                   >
                     Acessar
                   </Button>
@@ -854,6 +880,15 @@ export default function BackofficeIndex() {
                 )}
               </CardContent>
             </Card>
+          </motion.div>
+        </>
+      )}
+
+      {/* Controle de Ponto - Seção atualizada */}
+      {currentSection === 'timesheet' && (
+        <>
+          <motion.div variants={itemVariants}>
+            <TimesheetManager onBack={() => setCurrentSection('dashboard')} />
           </motion.div>
         </>
       )}

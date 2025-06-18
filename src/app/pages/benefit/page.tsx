@@ -59,8 +59,8 @@ import {
   handleCreateBenefit,
   handleUpdateBenefit,
   handleDeleteBenefit,  
-} from '@/server/benefit/benefit.actions'
-import { getWorkers } from '@/server/worker/worker.actions'
+} from '@/servers/benefit/benefit.actions'
+import { getWorkers } from '@/servers/worker/worker.actions'
 import { 
   Benefit, 
   CreateBenefitRequest,  

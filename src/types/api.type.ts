@@ -1,3 +1,5 @@
+
+// Interface para a resposta da API
 export interface ApiResponse<T = unknown> {
   success?: boolean;
   error?: string;
@@ -5,11 +7,13 @@ export interface ApiResponse<T = unknown> {
   message?: string; 
 }
 
+// Interface para parâmetros de paginação
 export interface PaginationParams {
   page?: number;
   limit?: number;
 }
 
+// Interface para objetos que podem ser paginados
 export interface PaginatedResponse<T> {
   data: T[];
   pagination: {
@@ -20,6 +24,7 @@ export interface PaginatedResponse<T> {
   };
 }
 
+// Error handling interface for API responses
 export interface ApiError {
   response?: {
     data?: {

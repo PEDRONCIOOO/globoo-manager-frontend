@@ -29,7 +29,7 @@ import {
   handleCheckInOut,
   handleDeleteVisitor,
   handleCreateVisitorWithPhoto
-} from '@/server/visitor/visitor.actions';
+} from '@/servers/visitor/visitor.actions';
 import { DocumentType } from '@/types/enums.type';
 import { Visitor, VisitorStatus, VisitorFilters } from '@/types/visitor.type';
 import { toast } from "sonner";

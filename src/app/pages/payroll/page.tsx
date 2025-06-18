@@ -23,7 +23,7 @@ import {
   handleDeletePayroll,  
   handleCreatePayroll,  
   handleProcessPayroll,
-} from '@/server/payroll/payroll.actions';
+} from '@/servers/payroll/payroll.actions';
 import { Payroll, PayrollFilters, CreatePayrollRequest, UpdatePayrollRequest, ProcessPayrollRequest, PayrollStatus } from '@/types/payroll.type';
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";

@@ -63,7 +63,7 @@ import {
   handleCreateCategory, 
   handleUpdateCategory, 
   handleDeleteCategory 
-} from '@/server/category/category.actions';
+} from '@/servers/category/category.actions';
 import { 
   getProducts, 
   getProductStats,
@@ -71,13 +71,13 @@ import {
   handleCreateProduct, 
   handleUpdateProduct, 
   handleDeleteProduct 
-} from '@/server/product/product.actions';
+} from '@/servers/product/product.actions';
 import { 
   getStockMovements,
   handleCreateStockEntry,
   handleCreateStockExit,
   handleCreateStockAdjustment
-} from '@/server/stockMovement/stockMovement.actions';
+} from '@/servers/stockMovement/stockMovement.actions';
 
 const StockPage: React.FC = () => {
   // Animation variants

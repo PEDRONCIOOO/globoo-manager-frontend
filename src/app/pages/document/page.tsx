@@ -26,8 +26,8 @@ import {
   handleUpdateDocument, 
   handleDeleteDocument,  
   handleCreateDocument,  
-} from '@/server/document/document.actions';
-import { getWorkers } from '@/server/worker/worker.actions';
+} from '@/servers/document/document.actions';
+import { getWorkers } from '@/servers/worker/worker.actions';
 import { Document, DocumentFilters, UpdateDocumentDTO } from '@/types/document.type';
 import { Worker } from '@/types/worker.type';
 import { DocumentType as DocType } from '@/types/enums.type';

@@ -31,7 +31,7 @@ import {
   handleUpdateInvoice,
   handleDeleteInvoice,
   handleUploadInvoiceAttachment,
-} from '@/server/invoice/invoice.actions';
+} from '@/servers/invoice/invoice.actions';
 
 import { Invoice, InvoiceFilters, CreateInvoiceDTO, UpdateInvoiceDTO } from '@/types/invoice.type';
 import { InvoiceStatus } from '@/types/enums.type';
@@ -390,14 +390,14 @@ export default function InvoicePage() {
     setActiveSection('details');
   };
 
-  // função para visualizar nota fiscal em nova aba
+  // Visualizar anexo da fatura em nova aba - VERSÃO SIMPLIFICADA SEGUINDO O PADRÃO DO DOCUMENT
   const handleViewInvoiceAttachmentInNewTab = (invoiceId: string, attachmentId: string) => {
     if (!invoiceId || !attachmentId) {
       toast.error("Dados do anexo inválidos");
       return;
     }
 
-    // Obter o token do cookie (mesmo método que funciona na página de template)
+    // Obter o token do cookie (mesmo método que funciona no Document)
     const cookies = document.cookie.split(';');
     let token = null;
 
@@ -414,10 +414,10 @@ export default function InvoicePage() {
       return;
     }
 
-    // Construir URL com a API correta
+    // Construir URL diretamente como no Document
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     const viewUrl = `${baseUrl}/api/invoices/${invoiceId}/attachments/${attachmentId}/view?token=${token}`;
-    
+
     // Abrir em nova aba
     window.open(viewUrl, '_blank');
   };

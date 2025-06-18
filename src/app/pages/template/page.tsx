@@ -27,7 +27,7 @@ import {
   handleDeleteTemplate,
   handleCreateTemplate,
   getTemplateViewUrl,
-} from '@/server/template/template.actions';
+} from '@/servers/template/template.actions';
 import { Template, TemplateFilters, UpdateTemplateDTO } from '@/types/template.type';
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";
@@ -1252,7 +1252,7 @@ const TemplatesPage: React.FC = () => {
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="flex justify-end space-x-3 sm:space-x-2">
+          <DialogFooter className="flex justify-end space-x-4 sm:space-x-3">
             {/* Botão Cancelar */}
             <Button
               variant="secondary"

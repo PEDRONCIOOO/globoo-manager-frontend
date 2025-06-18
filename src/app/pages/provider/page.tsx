@@ -27,7 +27,7 @@ import {
   handleCheckInOut,
   handleDeleteProvider,
   handleCreateProvider
-} from '@/server/provider/provider.actions';
+} from '@/servers/provider/provider.actions';
 import { DocumentType } from '@/types/enums.type';
 import { Provider, ProviderStatus, CreateProviderRequest } from '@/types/provider.type';
 import { toast } from "sonner";

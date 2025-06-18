@@ -1,7 +1,9 @@
+
+
 import React, { Fragment, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { XMarkIcon } from '@heroicons/react/24/outline';
-import {Button} from './button';
+import Button from './ButtonM';
 
 interface ModalProps {
   isOpen: boolean;
@@ -169,11 +171,11 @@ export const Example = () => {
             Cancelar
           </Button>
           <Button
-            variant="destructive"
+            variant="danger"
             onClick={handleDeleteConfirm}
-            disabled={loading}
+            isLoading={loading}
           >
-            {loading ? "Carregando..." : "Excluir"}
+            Excluir
           </Button>
         </>
       }

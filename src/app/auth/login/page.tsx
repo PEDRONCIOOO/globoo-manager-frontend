@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import dynamic from 'next/dynamic'
-import { handleLogin } from '@/server/login/login.actions'
+import { handleLogin } from '@/servers/login/login.actions'
 
 // Dynamically import Lottie with SSR disabled to avoid "document is not defined" error
 const Lottie = dynamic(() => import('lottie-react'), { ssr: false })

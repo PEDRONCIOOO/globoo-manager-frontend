@@ -23,13 +23,13 @@ import { toast } from "sonner";
 import { getCookieClient } from "@/lib/cookieClient/cookieClient";
 
 // Importar todas as server actions
-import { getWorkers, getWorkerStats } from '@/server/worker/worker.actions';
-import { getDocuments } from '@/server/document/document.actions';
-import { getInvoices } from '@/server/invoice/invoice.actions';
-import { getTemplates } from '@/server/template/template.actions';
-import { getTimeSheets } from '@/server/timeSheet/timeSheet.actions';
-import { getVisitors, getVisitorStats } from '@/server/visitor/visitor.actions';
-import { getProviders, getProviderStats } from '@/server/provider/provider.actions';
+import { getWorkers, getWorkerStats } from '@/servers/worker/worker.actions';
+import { getDocuments } from '@/servers/document/document.actions';
+import { getInvoices } from '@/servers/invoice/invoice.actions';
+import { getTemplates } from '@/servers/template/template.actions';
+import { getTimeSheets } from '@/servers/timeSheet/timeSheet.actions';
+import { getVisitors, getVisitorStats } from '@/servers/visitor/visitor.actions';
+import { getProviders, getProviderStats } from '@/servers/provider/provider.actions';
 
 // Importar tipos necessários apenas
 import { Worker, WorkerStats } from '@/types/worker.type';

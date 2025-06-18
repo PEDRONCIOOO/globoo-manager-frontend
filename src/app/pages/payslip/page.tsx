@@ -29,9 +29,9 @@ import {
   handleCancelPayslip,
   handleProcessPayslip,  
   handleDownloadPayslipPDF,  
-} from '@/server/payslip/payslip.actions';
-import { getWorkers } from '@/server/worker/worker.actions';
-import { getPayrolls } from '@/server/payroll/payroll.actions';
+} from '@/servers/payslip/payslip.actions';
+import { getWorkers } from '@/servers/worker/worker.actions';
+import { getPayrolls } from '@/servers/payroll/payroll.actions';
 import { Payslip, PayslipFilters, CreatePayslipRequest, UpdatePayslipRequest, PayslipStatus } from '@/types/payslip.type';
 import { Worker } from '@/types/worker.type';
 import { Payroll, PayrollStatus } from '@/types/payroll.type';

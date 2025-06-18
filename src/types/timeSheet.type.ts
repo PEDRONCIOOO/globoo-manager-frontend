@@ -1,3 +1,5 @@
+
+// Tipos e interfaces para o gerenciamento de registros de ponto (TimeSheet)
 export interface TimeSheet {
   id: string;
   workerId: string;
@@ -7,6 +9,7 @@ export interface TimeSheet {
   hoursWorked: number | null;
   isAbsent: boolean;
   absenceType: string | null;
+  motivo?: string | null;
   notes: string | null;
   createdAt: string | Date;
   worker?: {
@@ -17,6 +20,7 @@ export interface TimeSheet {
   };
 }
 
+// DTO para criação de um novo registro de ponto
 export interface CreateTimeSheetDTO {
   workerId: string;
   date: string;
@@ -25,9 +29,11 @@ export interface CreateTimeSheetDTO {
   hoursWorked?: number | null;
   isAbsent: boolean;
   absenceType?: string | null;
+  motivo?: string | null; 
   notes?: string | null;
 }
 
+// DTO para atualização de registros de ponto
 export interface UpdateTimeSheetDTO {
   workerId?: string;
   date?: string;
@@ -36,9 +42,11 @@ export interface UpdateTimeSheetDTO {
   hoursWorked?: number | null;
   isAbsent?: boolean;
   absenceType?: string | null;
+  motivo?: string | null; 
   notes?: string | null;
 }
 
+// Filtros para listagem de registros de ponto
 export interface TimeSheetFilters {
   workerId?: string;
   startDate?: string;
@@ -46,4 +54,16 @@ export interface TimeSheetFilters {
   isAbsent?: boolean;
   limit?: number;
   page?: number;
+}
+
+// Resposta da API para operações de TimeSheet
+export interface TimeSheetResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+  timeSheet?: TimeSheet;
+  timeSheets?: TimeSheet[];
+  log?: TimeSheet;
+  logs?: TimeSheet[];
+  TimeSheet?: TimeSheet | TimeSheet[];
 }

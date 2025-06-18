@@ -29,7 +29,7 @@ import {
   handleCreateWorker,
   handleUpdateWorker,
   handleDeleteWorker
-} from '@/server/worker/worker.actions';
+} from '@/servers/worker/worker.actions';
 import { Worker, CreateWorkerData, UpdateWorkerData } from '@/types/worker.type';
 import { ContractType, WorkerStatus } from '@/types/enums.type';
 
