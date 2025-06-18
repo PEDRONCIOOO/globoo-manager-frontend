@@ -395,7 +395,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
           <>
             {/* Logo */}
             <div className={`mx-auto ${isOpen ? 'p-5 pt-0' : 'p-3 justify-center'} ${isOpen ? 'mb-8' : 'mb-1'}`}>
-              <motion.div className={`${isOpen ? "w-22 h-22" : "w-12 h-12"} rounded-full flex items-center justify-center`}>
+              <motion.div className={`${isOpen ? "w-26 h-26" : "w-12 h-12"} rounded-full flex items-center justify-center`}>
                 <LottieLogo isOpen={isOpen} />
               </motion.div>
             </div>
