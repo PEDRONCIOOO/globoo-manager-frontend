@@ -137,7 +137,8 @@ const StockPage: React.FC = () => {
     currentStock: 0,
     unitPrice: 0,
     supplier: '',
-    status: ProductStatus.ACTIVE
+    status: ProductStatus.ACTIVE,
+    
   });
 
   // Funções auxiliares com useCallback
@@ -493,6 +494,9 @@ const StockPage: React.FC = () => {
     }
   }, [dateFilter, loadFilteredProducts, activeTab]);
 
+  // Calcular total de produtos em estoque
+  const totalProdutosEmEstoque = products.reduce((total, prod) => total + (prod.currentStock || 0), 0);
+
   return (
     <motion.div
       className="p-6 min-h-screen bg-stone-50 dark:bg-gray-950"
@@ -618,7 +622,7 @@ const StockPage: React.FC = () => {
                     <Package className="h-4 w-4 text-green-400" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold dark:text-white">{productStats?.totalProducts || 0}</div>
+                    <div className="text-2xl font-bold dark:text-white">{totalProdutosEmEstoque}</div>
                   </CardContent>
                 </Card>
               </motion.div>
@@ -759,7 +763,7 @@ const StockPage: React.FC = () => {
                                 <TableCell className="text-center py-4">
                                   <div className="flex items-center justify-center space-x-2">
                                     <Package className="h-4 w-4 text-green-500" />
-                                    <span className="dark:text-gray-300 font-medium">{product.currentStock} {product.unit}</span>
+                                    <span className="dark:text-gray-300 font-medium">{product.currentStock}</span>
                                   </div>
                                 </TableCell>
                                 <TableCell className="dark:text-gray-300 text-center py-4">
@@ -1080,7 +1084,7 @@ const StockPage: React.FC = () => {
                             <TableCell className="text-center py-4">
                               <div className="flex items-center justify-center space-x-2">
                                 <Package className="h-4 w-4 text-green-500" />
-                                <span className="dark:text-gray-300 font-medium">{product.currentStock} {product.unit}</span>
+                                <span className="dark:text-gray-300 font-medium">{product.currentStock}</span>
                               </div>
                             </TableCell>
                             <TableCell className="dark:text-gray-300 text-center py-4">
