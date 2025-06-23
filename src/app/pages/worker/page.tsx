@@ -1078,7 +1078,7 @@ export default function WorkersPage() {
           </div>
           <motion.button
             onClick={() => setActiveSection('list')}
-            className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300"
+            className="text-stone-400 hover:text-stone-500 dark:text-gray-500 dark:hover:text-gray-300 cursor-pointer"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
           >
@@ -1132,14 +1132,14 @@ export default function WorkersPage() {
           <div className="flex justify-end space-x-3">
             <Button
               onClick={() => setIsDeleteModalOpen(true)}
-              className="bg-red-500 hover:bg-red-600 text-white dark:bg-red-600 dark:hover:bg-red-700"
+              className="bg-red-500 hover:bg-red-600 text-white dark:bg-red-600 dark:hover:bg-red-700 cursor-pointer"
               variant="destructive"
             >
               Excluir
             </Button>
             <Button
               onClick={() => handleEditWorker(currentWorker.id)}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               Editar
             </Button>
@@ -1166,6 +1166,7 @@ export default function WorkersPage() {
       <AnimatePresence>
         {successMessage && (
           <motion.div
+            key="success-message"
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, height: 0 }}
@@ -1182,6 +1183,7 @@ export default function WorkersPage() {
 
         {error && (
           <motion.div
+            key="error-message"
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, height: 0 }}

@@ -6,27 +6,36 @@ import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
 import { ApiResponse } from '@/types/api.type';
 import { Worker, CreateWorkerData, UpdateWorkerData, WorkerStats } from '@/types/worker.type';
+import { workerCache } from '@/lib/worker/cache/workerCache';
 
 // Buscar todos os funcionários
 export async function getWorkers(): Promise<Worker[]> {
+  // Tenta pegar do cache
+  const cached = workerCache.getWorkers();
+  if (cached && cached.length > 0) {
+    return cached as Worker[];
+  }
+
+  // Se não tiver no cache, tenta buscar do servidor
   try {
     const token = await getAuthToken();
-    
     if (!token) {
       return [];
     }
-    
-    // Aqui está o problema - precisamos acessar workers dentro da resposta
+
+    // Verifica se o token está disponível
     const response = await api.get('/workers', {
       headers: getAuthHeaders(token)
     });
 
-    // Verificar se a resposta tem a estrutura esperada
-    if (response.data && response.data.success && Array.isArray(response.data.workers)) {      
+    // Verifica se a resposta contém o formato esperado
+    if (response.data && response.data.workers && Array.isArray(response.data.workers)) {
+      workerCache.setWorkers(response.data.workers); 
       return response.data.workers;
     }
-    
-    console.error('Resposta da API não é um array:', response.data);
+
+    // Se a resposta não contém o formato esperado, loga o erro
+    console.error('Resposta da API não contém o formato esperado:', response.data);
     return [];
   } catch (error) {
     console.error('Erro ao buscar funcionários:', error);
@@ -36,24 +45,34 @@ export async function getWorkers(): Promise<Worker[]> {
 
 // Buscar um funcionário específico
 export async function getWorkerById(id: string): Promise<Worker | null> {
+  const cached = workerCache.getWorkerById(id);
+  if (cached) {
+    return cached as Worker;
+  }
+
+  // Tenta buscar do servidor
   try {
     if (!id) return null;
-    
+
+    // Verifica se o ID é válido
     const token = await getAuthToken();
-    
     if (!token) {
       return null;
     }
-    
+
+    // Verifica se o token está disponível
     const response = await api.get(`/workers/${id}`, {
       headers: getAuthHeaders(token)
     });
 
-    // Verificar se a resposta tem a estrutura esperada
+    // Verifica se a resposta contém o formato esperado
     if (response.data && response.data.success && response.data.worker) {
-      return response.data.worker;
+      const worker = response.data.worker;
+      workerCache.setWorkerById(id, worker); 
+      return worker;
     }
-    
+
+    // Se a resposta não contém o formato esperado, loga o erro
     console.error('Resposta da API não contém worker:', response.data);
     return null;
   } catch (error) {
@@ -65,28 +84,23 @@ export async function getWorkerById(id: string): Promise<Worker | null> {
 // Buscar estatísticas dos funcionários
 export async function getWorkerStats(): Promise<WorkerStats | null> {
   try {
-    const token = await getAuthToken();
-    
-    const response = await api.get('/workers', {
-      headers: getAuthHeaders(token)
-    });
+    // Usa o cache para evitar múltiplas requisições
+    const workers = await getWorkers();
 
-    if (response.data) {
-      // Verifica se response.data é array ou se contém uma propriedade workers
-      const workers = Array.isArray(response.data) ? response.data : 
-                      (response.data.workers || response.data.data || []);
-      
-      // Agora garantimos que workers é um array
+    // Verifica se os dados foram carregados corretamente
+    if (workers && Array.isArray(workers)) {
       const departments = workers.map((worker: Worker) => worker.department);
-      const uniqueDepartments = [...new Set(departments)].filter((dept): dept is string => 
+      const uniqueDepartments = [...new Set(departments)].filter((dept): dept is string =>
         typeof dept === 'string'
       );
-      
+
+      // Conta o número de funcionários por departamento
       const departmentCounts = uniqueDepartments.map((dept: string) => ({
         name: dept,
         count: workers.filter((w: Worker) => w.department === dept).length
       }));
       
+      // Calcula as estatísticas
       return {
         totalWorkers: workers.length,
         activeWorkers: workers.filter((w: Worker) => w.status === 'ACTIVE').length,
@@ -97,7 +111,8 @@ export async function getWorkerStats(): Promise<WorkerStats | null> {
         departments: departmentCounts
       };
     }
-    
+
+    // Se não houver dados válidos, retorna null
     return null;
   } catch (error) {
     console.error('Erro ao calcular estatísticas:', error);
@@ -107,45 +122,48 @@ export async function getWorkerStats(): Promise<WorkerStats | null> {
 
 // Criar funcionário
 export async function handleCreateWorker(data: CreateWorkerData): Promise<ApiResponse> {
-  // Validações básicas
   if (!data.name?.trim()) {
     return { error: "Nome é obrigatório" };
   }
-
+  // Verifica se o nome é válido
   if (!data.employeeCode?.trim()) {
     return { error: "Código de funcionário é obrigatório" };
   }
-
+  // Verifica se o CPF do funcionário é válido
   if (!data.cpf?.trim()) {
     return { error: "CPF é obrigatório" };
   }
-
+  // Verifica se o email é válido
   if (!data.email?.trim() || !data.email.includes('@')) {
     return { error: "Email inválido" };
   }
-
+  // Verifica se o telefone é válido
   if (!data.phone?.trim()) {
     return { error: "Telefone é obrigatório" };
   }
-
+  // Verifica se o departamento é válido
   if (!data.position?.trim()) {
     return { error: "Cargo é obrigatório" };
   }
-
+  // Verifica se o salário é válido
   if (!data.salary || data.salary <= 0) {
     return { error: "Salário deve ser maior que zero" };
   }
 
+  // Verifica se a data de admissão é válida
   try {
     const token = await getAuthToken();
-    
+
+    // Verifica se o token está disponível
     await api.post('/workers', data, {
       headers: getAuthHeaders(token)
     });
 
+    // Invalida o cache após criar
+    workerCache.invalidate(); 
     revalidatePath('/pages/worker');
     return { success: true };
-  } catch(err) {
+  } catch (err) {
     return { error: handleApiError(err) };
   }
 }
@@ -155,26 +173,29 @@ export async function handleUpdateWorker(data: UpdateWorkerData): Promise<ApiRes
   if (!data.id) {
     return { error: "ID é obrigatório" };
   }
-
-  // Validações para os campos que serão atualizados
+  // Verifica se o ID é válido
   if (data.email && !data.email.includes('@')) {
     return { error: "Email inválido" };
   }
-
+  // Verifica se o telefone é válido
   if (data.salary && data.salary <= 0) {
     return { error: "Salário deve ser maior que zero" };
   }
 
+  // Verifica se o nome é válido
   try {
     const token = await getAuthToken();
-    
+
+    // Verifica se o token está disponível
     await api.put(`/workers/${data.id}`, data, {
       headers: getAuthHeaders(token)
     });
 
+    // Invalida o cache após atualizar
+    workerCache.invalidate(); 
     revalidatePath('/pages/worker');
     return { success: true };
-  } catch(err) {
+  } catch (err) {
     return { error: handleApiError(err) };
   }
 }
@@ -185,16 +206,20 @@ export async function handleDeleteWorker(id: string): Promise<ApiResponse> {
     return { error: "ID é obrigatório" };
   }
 
+  // Verifica se o ID é válido
   try {
     const token = await getAuthToken();
-    
+
+    // Verifica se o token está disponível
     await api.delete(`/workers/${id}`, {
       headers: getAuthHeaders(token)
     });
 
+    // Invalida o cache após deletar
+    workerCache.invalidate(); 
     revalidatePath('/pages/worker');
     return { success: true };
-  } catch(err) {
+  } catch (err) {
     return { error: handleApiError(err) };
   }
 }

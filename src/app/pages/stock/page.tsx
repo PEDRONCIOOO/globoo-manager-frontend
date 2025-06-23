@@ -2,82 +2,58 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Package, 
-  Plus, 
-  Edit, 
-  Trash2, 
-  AlertTriangle,
+import {
+  Package,
+  Plus,
+  Edit,
+  Trash2,
   TrendingUp,
-  TrendingDown,
-  Settings,
-  BarChart3,  
-  AlertCircle,
+  BarChart3,
   Tag,
   Boxes,
-  ArrowUpDown,
-  PackageX,
-  PackageCheck
 } from 'lucide-react';
-import { toast } from 'sonner';
 
 // Importações dos componentes UI
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
 
 // Importações dos types
-import { 
-  Category, 
+import {
+  Category,
   CategoryFilters,
-  CreateCategoryRequest,  
+  CreateCategoryRequest,
 } from '@/types/category.type';
-import { 
-  Product, 
+import {
+  Product,
   ProductFilters,
   CreateProductRequest,
   ProductStats
 } from '@/types/product.type';
-import { 
-  StockMovement,
-  StockMovementFilters
-} from '@/types/StockMovement.type';
-import { 
-  MovementType, 
+import {
   ProductStatus,
-  MovementTypeDescriptions,
-  ProductStatusDescriptions
 } from '@/types/enums.type';
 
 // Importações dos services
-import { 
-  getCategories, 
-  handleCreateCategory, 
-  handleUpdateCategory, 
-  handleDeleteCategory 
+import {
+  getCategories,
+  handleCreateCategory,
+  handleUpdateCategory,
+  handleDeleteCategory
 } from '@/servers/category/category.actions';
-import { 
-  getProducts, 
+import {
+  getProducts,
   getProductStats,
-  getLowStockProducts,
-  handleCreateProduct, 
-  handleUpdateProduct, 
-  handleDeleteProduct 
+  handleCreateProduct,
+  handleUpdateProduct,
+  handleDeleteProduct
 } from '@/servers/product/product.actions';
-import { 
-  getStockMovements,
-  handleCreateStockEntry,
-  handleCreateStockExit,
-  handleCreateStockAdjustment
-} from '@/servers/stockMovement/stockMovement.actions';
 
 const StockPage: React.FC = () => {
   // Animation variants
@@ -102,7 +78,7 @@ const StockPage: React.FC = () => {
   };
 
   // Estados principais
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'categories' | 'products' | 'movements'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'categories' | 'products'>('dashboard');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -110,8 +86,6 @@ const StockPage: React.FC = () => {
   // Estados dos dados
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [movements, setMovements] = useState<StockMovement[]>([]);
-  const [lowStockProducts, setLowStockProducts] = useState<Product[]>([]);
 
   // Estados de estatísticas
   const [productStats, setProductStats] = useState<ProductStats | null>(null);
@@ -119,7 +93,6 @@ const StockPage: React.FC = () => {
   // Estados de modais e formulários
   const [isCreateCategoryModalOpen, setIsCreateCategoryModalOpen] = useState(false);
   const [isCreateProductModalOpen, setIsCreateProductModalOpen] = useState(false);
-  const [isCreateMovementModalOpen, setIsCreateMovementModalOpen] = useState(false);
   const [isEditCategoryModalOpen, setIsEditCategoryModalOpen] = useState(false);
   const [isEditProductModalOpen, setIsEditProductModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -132,12 +105,21 @@ const StockPage: React.FC = () => {
   // Estados de filtros
   const [categoryFilters, setCategoryFilters] = useState<CategoryFilters>({ page: 1, limit: 10 });
   const [productFilters, setProductFilters] = useState<ProductFilters>({ page: 1, limit: 10 });
-  const [movementFilters, setMovementFilters] = useState<StockMovementFilters>({ page: 1, limit: 10 });
+  const [dateFilter, setDateFilter] = useState({
+    startDate: '',
+    endDate: ''
+  });
 
   // Estados de paginação
   const [categoryPagination, setCategoryPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [productPagination, setProductPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
-  const [movementPagination, setMovementPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
+  const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
+  const [filteredProductsPagination, setFilteredProductsPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1
+  });
 
   // Estados dos formulários
   const [categoryForm, setCategoryForm] = useState<CreateCategoryRequest>({
@@ -152,37 +134,17 @@ const StockPage: React.FC = () => {
     description: '',
     categoryId: '',
     unit: 'UN',
-    minStock: 0,
-    maxStock: null,
     currentStock: 0,
     unitPrice: 0,
     supplier: '',
     status: ProductStatus.ACTIVE
   });
 
-  const [movementForm, setMovementForm] = useState<{
-    productId: string;
-    type: MovementType;
-    quantity: number;
-    newQuantity?: number;
-    unitPrice?: number;
-    reason: string;
-    description: string;
-  }>({
-    productId: '',
-    type: MovementType.ENTRY,
-    quantity: 0,
-    newQuantity: 0,
-    unitPrice: 0,
-    reason: '',
-    description: ''
-  });
-
   // Funções auxiliares com useCallback
   const handleError = useCallback((message: string, err: unknown) => {
     console.error(`${message}:`, err);
     setError(message);
-    toast.error("Erro", { description: message });
+
   }, []);
 
   const clearError = useCallback(() => {
@@ -229,15 +191,10 @@ const StockPage: React.FC = () => {
   // Funções de carregamento de dados
   const loadDashboardData = useCallback(async () => {
     if (!checkAuthentication()) return;
-    
-    try {
-      const [statsResult, lowStockResult] = await Promise.all([
-        getProductStats(),
-        getLowStockProducts(1, 5)
-      ]);
 
+    try {
+      const statsResult = await getProductStats();
       if (statsResult) setProductStats(statsResult);
-      if (lowStockResult) setLowStockProducts(lowStockResult.products);
       clearError();
     } catch (err) {
       handleError('Erro ao carregar dashboard', err);
@@ -246,7 +203,7 @@ const StockPage: React.FC = () => {
 
   const loadCategories = useCallback(async () => {
     if (!checkAuthentication()) return;
-    
+
     try {
       const result = await getCategories(categoryFilters);
       if (result) {
@@ -261,7 +218,7 @@ const StockPage: React.FC = () => {
 
   const loadProducts = useCallback(async () => {
     if (!checkAuthentication()) return;
-    
+
     try {
       const result = await getProducts(productFilters);
       if (result) {
@@ -274,24 +231,51 @@ const StockPage: React.FC = () => {
     }
   }, [productFilters, checkAuthentication, clearError, handleError]);
 
-  const loadMovements = useCallback(async () => {
-    if (!checkAuthentication()) return;
-    
+  const loadFilteredProducts = useCallback(async () => {
+    if (!checkAuthentication() || (!dateFilter.startDate && !dateFilter.endDate)) {
+      setFilteredProducts([]);
+      setFilteredProductsPagination({ total: 0, page: 1, limit: 10, totalPages: 1 });
+      return;
+    }
+
     try {
-      const result = await getStockMovements(movementFilters);
+      const filters: ProductFilters = {
+        page: filteredProductsPagination.page,
+        limit: 10
+      };
+
+      const result = await getProducts(filters);
       if (result) {
-        setMovements(result.movements);
-        setMovementPagination(result.pagination);
+        // Filtrar produtos localmente por data de criação
+        const filteredByDate = result.products.filter(product => {
+          if (!product.createdAt) return false;
+
+          const productDate = new Date(product.createdAt);
+          const startDate = dateFilter.startDate ? new Date(dateFilter.startDate) : null;
+          const endDate = dateFilter.endDate ? new Date(dateFilter.endDate + 'T23:59:59') : null;
+
+          if (startDate && productDate < startDate) return false;
+          if (endDate && productDate > endDate) return false;
+
+          return true;
+        });
+
+        setFilteredProducts(filteredByDate);
+        setFilteredProductsPagination({
+          ...result.pagination,
+          total: filteredByDate.length,
+          totalPages: Math.ceil(filteredByDate.length / 10)
+        });
         clearError();
       }
     } catch (err) {
-      handleError('Erro ao carregar movimentações', err);
+      handleError('Erro ao carregar produtos filtrados', err);
     }
-  }, [movementFilters, checkAuthentication, clearError, handleError]);
+  }, [checkAuthentication, clearError, handleError, dateFilter, filteredProductsPagination.page]);
 
   const loadInitialData = useCallback(async () => {
     if (!checkAuthentication()) return;
-    
+
     setLoading(true);
     try {
       await Promise.all([
@@ -385,8 +369,6 @@ const StockPage: React.FC = () => {
       description: product.description || '',
       categoryId: product.categoryId,
       unit: product.unit,
-      minStock: product.minStock,
-      maxStock: product.maxStock,
       currentStock: product.currentStock,
       unitPrice: Number(product.unitPrice),
       supplier: product.supplier || '',
@@ -411,60 +393,6 @@ const StockPage: React.FC = () => {
       }
     } catch {
       setError('Erro inesperado ao atualizar produto');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Funções de manipulação de movimentações
-  const handleCreateMovementSubmit = async () => {
-    setLoading(true);
-    try {
-      let result;
-      
-      switch (movementForm.type) {
-        case MovementType.ENTRY:
-          result = await handleCreateStockEntry({
-            productId: movementForm.productId,
-            quantity: movementForm.quantity,
-            unitPrice: movementForm.unitPrice,
-            reason: movementForm.reason,
-            description: movementForm.description
-          });
-          break;
-        case MovementType.EXIT:
-          result = await handleCreateStockExit({
-            productId: movementForm.productId,
-            quantity: movementForm.quantity,
-            unitPrice: movementForm.unitPrice,
-            reason: movementForm.reason,
-            description: movementForm.description
-          });
-          break;
-        case MovementType.ADJUSTMENT:
-          result = await handleCreateStockAdjustment({
-            productId: movementForm.productId,
-            newQuantity: movementForm.newQuantity || 0,
-            unitPrice: movementForm.unitPrice,
-            reason: movementForm.reason,
-            description: movementForm.description
-          });
-          break;
-        default:
-          setError('Tipo de movimentação inválido');
-          return;
-      }
-
-      if (result.success) {
-        setSuccessMessage('Movimentação registrada com sucesso!');
-        setIsCreateMovementModalOpen(false);
-        resetMovementForm();
-        await Promise.all([loadMovements(), loadProducts(), loadDashboardData()]);
-      } else {
-        setError(result.message || 'Erro ao registrar movimentação');
-      }
-    } catch {
-      setError('Erro inesperado ao registrar movimentação');
     } finally {
       setLoading(false);
     }
@@ -512,34 +440,28 @@ const StockPage: React.FC = () => {
     setCurrentCategory(null);
   };
 
-  const resetProductForm = () => {
+  // Adicione esta função para gerar código automático (após as outras funções utilitárias)
+  const generateProductCode = useCallback((): string => {
+    const timestamp = Date.now().toString().slice(-6); // Últimos 6 dígitos do timestamp
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0'); // 3 dígitos aleatórios
+    return `PRD${timestamp}${random}`;
+  }, []);
+
+  // Modifique a função resetProductForm para incluir a geração do código
+  const resetProductForm = useCallback(() => {
     setProductForm({
-      code: '',
+      code: generateProductCode(), // Gera código automaticamente
       name: '',
       description: '',
       categoryId: '',
       unit: 'UN',
-      minStock: 0,
-      maxStock: null,
       currentStock: 0,
       unitPrice: 0,
       supplier: '',
       status: ProductStatus.ACTIVE
     });
     setCurrentProduct(null);
-  };
-
-  const resetMovementForm = () => {
-    setMovementForm({
-      productId: '',
-      type: MovementType.ENTRY,
-      quantity: 0,
-      newQuantity: 0,
-      unitPrice: 0,
-      reason: '',
-      description: ''
-    });
-  };
+  }, [generateProductCode]);
 
   // Funções utilitárias
   const formatCurrency = (value: number): string => {
@@ -547,38 +469,6 @@ const StockPage: React.FC = () => {
       style: 'currency',
       currency: 'BRL'
     }).format(value);
-  };
-
-  const formatDate = (date: Date | string | null | undefined): string => {
-    if (!date) return 'N/A';
-    const d = typeof date === 'string' ? new Date(date) : date;
-    return d.toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const getStockStatus = (currentStock: number, minStock: number) => {
-    if (currentStock === 0) {
-      return { color: 'red', icon: AlertCircle, label: 'Sem estoque' };
-    } else if (currentStock <= minStock) {
-      return { color: 'orange', icon: AlertTriangle, label: 'Estoque baixo' };
-    } else {
-      return { color: 'green', icon: PackageCheck, label: 'Estoque normal' };
-    }
-  };
-
-  // Função para obter ícone de movimentação
-  const getMovementIcon = (type: string) => {
-    switch (type) {
-      case MovementType.ENTRY: return <TrendingUp className="h-4 w-4 text-green-500" />;
-      case MovementType.EXIT: return <TrendingDown className="h-4 w-4 text-red-500" />;
-      case MovementType.ADJUSTMENT: return <Settings className="h-4 w-4 text-blue-500" />;
-      default: return <ArrowUpDown className="h-4 w-4" />;
-    }
   };
 
   // Efeitos
@@ -591,12 +481,17 @@ const StockPage: React.FC = () => {
       loadCategories();
     } else if (activeTab === 'products') {
       loadProducts();
-    } else if (activeTab === 'movements') {
-      loadMovements();
     } else if (activeTab === 'dashboard') {
       loadDashboardData();
     }
-  }, [activeTab, loadCategories, loadProducts, loadMovements, loadDashboardData]);
+  }, [activeTab, loadCategories, loadProducts, loadDashboardData]);
+
+  // Adicione este useEffect para recarregar dados quando o filtro mudar
+  useEffect(() => {
+    if (activeTab === 'dashboard') {
+      loadFilteredProducts();
+    }
+  }, [dateFilter, loadFilteredProducts, activeTab]);
 
   return (
     <motion.div
@@ -608,7 +503,7 @@ const StockPage: React.FC = () => {
       {/* Page header */}
       <motion.div variants={itemVariants} className="mb-6">
         <h1 className="text-3xl font-bold text-stone-800 dark:text-white">Controle de Estoque</h1>
-        <p className="text-stone-500 dark:text-gray-400 mt-1">Gerencie produtos, categorias e movimentações</p>
+        <p className="text-stone-500 dark:text-gray-400 mt-1">Gerencie produtos e categorias</p>
       </motion.div>
 
       {/* Mensagens de sucesso/erro */}
@@ -696,139 +591,259 @@ const StockPage: React.FC = () => {
         className="bg-white rounded-xl shadow-lg overflow-hidden border border-stone-100 dark:border-gray-800 dark:bg-gray-900"
       >
         {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'dashboard' | 'categories' | 'products' | 'movements')} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 dark:bg-gray-800">
-            <TabsTrigger value="dashboard" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white">
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'dashboard' | 'categories' | 'products')} className="w-full">
+          <TabsList className="grid w-full grid-cols-3 dark:bg-gray-800">
+            <TabsTrigger value="dashboard" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white cursor-pointer">
               <BarChart3 className="h-4 w-4" />
               <span>Dashboard</span>
             </TabsTrigger>
-            <TabsTrigger value="categories" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white">
+            <TabsTrigger value="categories" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white cursor-pointer">
               <Tag className="h-4 w-4" />
               <span>Categorias</span>
             </TabsTrigger>
-            <TabsTrigger value="products" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white">
+            <TabsTrigger value="products" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white cursor-pointer">
               <Boxes className="h-4 w-4" />
               <span>Produtos</span>
-            </TabsTrigger>
-            <TabsTrigger value="movements" className="flex items-center space-x-2 dark:text-gray-300 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white">
-              <ArrowUpDown className="h-4 w-4" />
-              <span>Movimentações</span>
             </TabsTrigger>
           </TabsList>
 
           {/* Dashboard Tab */}
           <TabsContent value="dashboard" className="space-y-6 p-6">
-            <motion.div variants={containerVariants} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {/* Cards de estatísticas */}
+            <motion.div variants={containerVariants} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Card Total de Produtos */}
               <motion.div variants={itemVariants}>
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium dark:text-gray-200">Total de Produtos</CardTitle>
-                    <Package className="h-4 w-4 text-muted-foreground" />
+                    <Package className="h-4 w-4 text-green-400" />
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold dark:text-white">{productStats?.totalProducts || 0}</div>
-                    <p className="text-xs text-muted-foreground">
-                      {productStats?.activeProducts || 0} ativos
-                    </p>
                   </CardContent>
                 </Card>
               </motion.div>
 
+              {/* Card Valor Total do Estoque */}
               <motion.div variants={itemVariants}>
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium dark:text-gray-200">Valor Total do Estoque</CardTitle>
-                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    <TrendingUp className="h-4 w-4 text-green-400" />
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold dark:text-white">
                       {formatCurrency(productStats?.totalStockValue || 0)}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Valor médio: {formatCurrency(productStats?.averageUnitPrice || 0)}
-                    </p>
                   </CardContent>
                 </Card>
               </motion.div>
 
+              {/* Card Total de Categorias */}
               <motion.div variants={itemVariants}>
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium dark:text-gray-200">Estoque Baixo</CardTitle>
-                    <AlertTriangle className="h-4 w-4 text-orange-500" />
+                    <CardTitle className="text-sm font-medium dark:text-gray-200">Total de Categorias</CardTitle>
+                    <Tag className="h-4 w-4 text-green-400" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold text-orange-500">
-                      {productStats?.lowStockProducts || 0}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Produtos com estoque baixo
-                    </p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-
-              <motion.div variants={itemVariants}>
-                <Card className="dark:bg-gray-800 dark:border-gray-700">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium dark:text-gray-200">Produtos Inativos</CardTitle>
-                    <PackageX className="h-4 w-4 text-red-500" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold text-red-500">
-                      {productStats?.inactiveProducts || 0}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Produtos desativados
-                    </p>
+                    <div className="text-2xl font-bold dark:text-white">{categories.length}</div>
                   </CardContent>
                 </Card>
               </motion.div>
             </motion.div>
 
-            {/* Produtos com estoque baixo */}
-            {lowStockProducts.length > 0 && (
-              <motion.div variants={itemVariants}>
-                <Card className="dark:bg-gray-800 dark:border-gray-700">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 dark:text-white">
-                      <AlertTriangle className="h-5 w-5 text-orange-500" />
-                      <span>Produtos com Estoque Baixo</span>
-                    </CardTitle>
-                    <CardDescription className="dark:text-gray-400">
-                      Produtos que necessitam reposição urgente
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {lowStockProducts.map((product) => {
-                        const stockStatus = getStockStatus(product.currentStock, product.minStock);
-                        const StockIcon = stockStatus.icon;
-                        
-                        return (
-                          <div key={product.id} className="flex items-center justify-between p-4 border rounded-lg dark:border-gray-700">
-                            <div className="flex items-center space-x-4">
-                              <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-900/30">
-                                <StockIcon className="h-4 w-4 text-orange-500" />
-                              </div>
-                              <div>
-                                <h4 className="font-medium dark:text-white">{product.name}</h4>
-                                <p className="text-sm text-muted-foreground">Código: {product.code}</p>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <div className="text-sm font-medium dark:text-gray-200">
-                                Estoque: {product.currentStock} {product.unit}
-                              </div>
-                              <div className="text-sm text-muted-foreground">
-                                Mínimo: {product.minStock} {product.unit}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
+            {/* Filtro por período */}
+            <motion.div variants={itemVariants} className="mt-8">
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
+                <CardHeader>
+                  <CardTitle className="text-lg font-semibold dark:text-white">Filtrar Produtos por Período</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center space-x-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="start-date" className="text-stone-700 dark:text-gray-300 text-sm font-medium">
+                        Data Inicial:
+                      </Label>
+                      <Input
+                        id="start-date"
+                        type="date"
+                        value={dateFilter.startDate}
+                        onChange={(e) => setDateFilter({ ...dateFilter, startDate: e.target.value })}
+                        className="w-48 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                      />
                     </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="end-date" className="text-stone-700 dark:text-gray-300 text-sm font-medium">
+                        Data Final:
+                      </Label>
+                      <Input
+                        id="end-date"
+                        type="date"
+                        value={dateFilter.endDate}
+                        onChange={(e) => setDateFilter({ ...dateFilter, endDate: e.target.value })}
+                        className="w-48 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                      />
+                    </div>
+                    {(dateFilter.startDate || dateFilter.endDate) && (
+                      <div className="pt-6">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setDateFilter({ startDate: '', endDate: '' });
+                            setFilteredProductsPagination({ total: 0, page: 1, limit: 10, totalPages: 1 });
+                          }}
+                          className="border-stone-300 dark:border-gray-600 dark:text-gray-300 cursor-pointer"
+                        >
+                          Limpar Filtro
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            {/* Lista de produtos filtrados */}
+            {(dateFilter.startDate || dateFilter.endDate) && (
+              <motion.div variants={itemVariants} className="mt-6">
+                <Card className="dark:bg-gray-800 dark:border-gray-700 shadow-lg">
+                  <CardHeader>
+                    <CardTitle className="text-lg font-semibold dark:text-white text-center">
+                      Produtos do Período
+                      {dateFilter.startDate && dateFilter.endDate &&
+                        ` (${dateFilter.startDate.split('-').reverse().join('/')} - ${dateFilter.endDate.split('-').reverse().join('/')})`
+                      }
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    {filteredProducts.length > 0 ? (
+                      <>
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Código</TableHead>
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Nome</TableHead>
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Categoria</TableHead>
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Quantidade</TableHead>
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Preço Unit.</TableHead>
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Valor Total</TableHead>
+                              <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Data de Adição</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {filteredProducts.map((product) => (
+                              <TableRow key={product.id} className="dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/70 transition-colors">
+                                <TableCell className="font-mono text-sm dark:text-gray-300 text-center py-4">
+                                  <div className="flex items-center justify-center">
+                                    <Badge variant="outline" className="font-mono text-xs bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-700">
+                                      {product.code}
+                                    </Badge>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="font-medium dark:text-gray-200 text-center py-4">
+                                  <div className="flex items-center justify-center">
+                                    <div className="flex items-center space-x-2">
+                                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                                      <span className="font-semibold">{product.name}</span>
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="dark:text-gray-300 text-center py-4">
+                                  <div className="flex justify-center">
+                                    <Badge variant="secondary" className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 px-3 py-1 rounded-full font-medium">
+                                      {product.category?.name || 'N/A'}
+                                    </Badge>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-center py-4">
+                                  <div className="flex items-center justify-center space-x-2">
+                                    <Package className="h-4 w-4 text-green-500" />
+                                    <span className="dark:text-gray-300 font-medium">{product.currentStock} {product.unit}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="dark:text-gray-300 text-center py-4">
+                                  <div className="flex justify-center">
+                                    <Badge variant="outline" className="bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-green-200 dark:border-green-700 font-semibold">
+                                      {formatCurrency(Number(product.unitPrice))}
+                                    </Badge>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="dark:text-gray-300 text-center py-4">
+                                  <div className="flex justify-center">
+                                    <Badge variant="outline" className="bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200 dark:border-orange-700 font-semibold">
+                                      {formatCurrency(Number(product.unitPrice) * Number(product.currentStock || 0))}
+                                    </Badge>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="dark:text-gray-300 text-center py-4">
+                                  <div className="flex justify-center">
+                                    {product.createdAt
+                                      ? new Date(product.createdAt).toLocaleDateString('pt-BR')
+                                      : '--'}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+
+                        {/* Paginação melhorada para produtos filtrados */}
+                        <div className="flex flex-col sm:flex-row items-center justify-between p-6 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 gap-4">
+                          <div className="text-sm text-gray-600 dark:text-gray-400 text-center sm:text-left">
+                            Mostrando {Math.min((filteredProductsPagination.page - 1) * filteredProductsPagination.limit + 1, filteredProductsPagination.total)} até{' '}
+                            {Math.min(filteredProductsPagination.page * filteredProductsPagination.limit, filteredProductsPagination.total)} de{' '}
+                            {filteredProductsPagination.total} produtos
+                          </div>
+                          <div className="flex items-center space-x-3">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setFilteredProductsPagination({ ...filteredProductsPagination, page: filteredProductsPagination.page - 1 })}
+                              disabled={filteredProductsPagination.page <= 1}
+                              className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <svg className="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                              </svg>
+                              Anterior
+                            </Button>
+                            <div className="flex items-center justify-center min-w-[120px] px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm">
+                              Página {filteredProductsPagination.page} de {filteredProductsPagination.totalPages}
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setFilteredProductsPagination({ ...filteredProductsPagination, page: filteredProductsPagination.page + 1 })}
+                              disabled={filteredProductsPagination.page >= filteredProductsPagination.totalPages}
+                              className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              Próxima
+                              <svg className="h-4 w-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                              </svg>
+                            </Button>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="p-12 text-center">
+                        <div className="flex flex-col items-center justify-center space-y-4">
+                          <Package className="h-16 w-16 text-gray-400" />
+                          <div className="space-y-2">
+                            <p className="text-gray-500 dark:text-gray-400 font-medium text-lg">
+                              {dateFilter.startDate || dateFilter.endDate
+                                ? 'Nenhum produto encontrado no período selecionado.'
+                                : 'Selecione um período para visualizar os produtos.'
+                              }
+                            </p>
+                            <p className="text-gray-400 dark:text-gray-500 text-sm">
+                              Ajuste as datas do filtro para encontrar produtos
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </motion.div>
@@ -837,35 +852,28 @@ const StockPage: React.FC = () => {
 
           {/* Categories Tab */}
           <TabsContent value="categories" className="space-y-6 p-6">
-            <motion.div variants={itemVariants} className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <Input
-                  placeholder="Buscar categorias..."
-                  value={categoryFilters.search || ''}
-                  onChange={(e) => setCategoryFilters({ ...categoryFilters, search: e.target.value, page: 1 })}
-                  className="w-80 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                />
-                <Select
-                  value={categoryFilters.isActive?.toString() || 'all'}
-                  onValueChange={(value) => setCategoryFilters({ 
-                    ...categoryFilters, 
-                    isActive: value === 'all' ? undefined : value === 'true',
-                    page: 1 
-                  })}
-                >
-                  <SelectTrigger className="w-40 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                    <SelectItem value="all" className="dark:text-gray-300 dark:hover:bg-gray-700">Todos</SelectItem>
-                    <SelectItem value="true" className="dark:text-gray-300 dark:hover:bg-gray-700">Ativos</SelectItem>
-                    <SelectItem value="false" className="dark:text-gray-300 dark:hover:bg-gray-700">Inativos</SelectItem>
-                  </SelectContent>
-                </Select>
+            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center space-x-4 w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-none">
+                  <Input
+                    placeholder="Buscar categorias..."
+                    value={categoryFilters.search || ''}
+                    onChange={(e) => setCategoryFilters({ ...categoryFilters, search: e.target.value, page: 1 })}
+                    className="w-full sm:w-80 pl-10 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                  />
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
+                </div>
               </div>
-              <Button 
-                onClick={() => setIsCreateCategoryModalOpen(true)}
-                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              <Button
+                onClick={() => {
+                  setIsCreateCategoryModalOpen(true);
+                }}
+                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 text-white font-medium px-6 py-2 rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 cursor-pointer"
+                type="button"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Nova Categoria
@@ -873,84 +881,110 @@ const StockPage: React.FC = () => {
             </motion.div>
 
             <motion.div variants={itemVariants}>
-              <Card className="dark:bg-gray-800 dark:border-gray-700">
+              <Card className="dark:bg-gray-800 dark:border-gray-700 shadow-lg">
                 <CardContent className="p-0">
                   <Table>
                     <TableHeader>
-                      <TableRow className="dark:border-gray-700">
-                        <TableHead className="dark:text-gray-300">Nome</TableHead>
-                        <TableHead className="dark:text-gray-300">Descrição</TableHead>
-                        <TableHead className="dark:text-gray-300">Produtos</TableHead>
-                        <TableHead className="dark:text-gray-300">Status</TableHead>
-                        <TableHead className="dark:text-gray-300">Criada em</TableHead>
-                        <TableHead className="text-right dark:text-gray-300">Ações</TableHead>
+                      <TableRow className="dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Nome da Categoria</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Quantidade de Produtos</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Ações</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {categories.map((category) => (
-                        <TableRow key={category.id} className="dark:border-gray-700">
-                          <TableCell className="font-medium dark:text-gray-200">{category.name}</TableCell>
-                          <TableCell className="dark:text-gray-300">{category.description || 'N/A'}</TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="dark:bg-gray-700 dark:text-gray-300">
-                              {category._count?.products || 0} produtos
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={category.isActive ? "default" : "secondary"} className={category.isActive ? "bg-green-600 text-white dark:bg-green-600 dark:text-white" : "bg-gray-600 text-gray-300 dark:bg-gray-600 dark:text-gray-300"}>
-                              {category.isActive ? 'Ativo' : 'Inativo'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="dark:text-gray-300">{formatDate(category.createdAt)}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end space-x-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleEditCategory(category)}
-                                className="dark:text-gray-300 dark:hover:bg-gray-700"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setItemToDelete({
-                                    type: 'category',
-                                    id: category.id,
-                                    name: category.name
-                                  });
-                                  setIsDeleteModalOpen(true);
-                                }}
-                                className="dark:text-gray-300 dark:hover:bg-gray-700"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                      {categories.length > 0 ? (
+                        categories.map((category) => (
+                          <TableRow key={category.id} className="dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/70 transition-colors">
+                            <TableCell className="font-medium dark:text-gray-200 text-center py-4">
+                              <div className="flex items-center justify-center">
+                                <div className="flex items-center space-x-2">
+                                  <div className="w-2 h-2 bg-cyan-500 rounded-full"></div>
+                                  <span>{category.name}</span>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center py-4">
+                              <div className="flex justify-center">
+                                <Badge
+                                  variant="secondary"
+                                  className="bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300 px-3 py-1 rounded-full font-medium"
+                                >
+                                  {category._count?.products || 0} produtos
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center py-4">
+                              <div className="flex items-center justify-center space-x-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEditCategory(category)}
+                                  className="hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 transition-all duration-200 cursor-pointer"
+                                  type="button"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setItemToDelete({
+                                      type: 'category',
+                                      id: category.id,
+                                      name: category.name
+                                    });
+                                    setIsDeleteModalOpen(true);
+                                  }}
+                                  className="hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 transition-all duration-200 cursor-pointer"
+                                  type="button"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={3} className="text-center py-8">
+                            <div className="flex flex-col items-center justify-center space-y-3">
+                              <Tag className="h-12 w-12 text-gray-400" />
+                              <p className="text-gray-500 dark:text-gray-400 font-medium">
+                                Nenhuma categoria encontrada
+                              </p>
+                              <p className="text-gray-400 dark:text-gray-500 text-sm">
+                                Crie sua primeira categoria para começar
+                              </p>
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))}
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
-                <div className="flex items-center justify-between p-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
+
+                {/* Paginação melhorada */}
+                <div className="flex flex-col sm:flex-row items-center justify-between p-6 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 gap-4">
+                  <div className="text-sm text-gray-600 dark:text-gray-400 text-center sm:text-left">
                     Mostrando {Math.min((categoryPagination.page - 1) * categoryPagination.limit + 1, categoryPagination.total)} até{' '}
                     {Math.min(categoryPagination.page * categoryPagination.limit, categoryPagination.total)} de{' '}
                     {categoryPagination.total} categorias
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-3">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setCategoryFilters({ ...categoryFilters, page: categoryPagination.page - 1 })}
                       disabled={categoryPagination.page <= 1}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      type="button"
                     >
+                      <svg className="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
                       Anterior
                     </Button>
-                    <div className="flex items-center justify-center min-w-[100px] px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md">
+                    <div className="flex items-center justify-center min-w-[120px] px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm">
                       Página {categoryPagination.page} de {categoryPagination.totalPages}
                     </div>
                     <Button
@@ -958,9 +992,13 @@ const StockPage: React.FC = () => {
                       size="sm"
                       onClick={() => setCategoryFilters({ ...categoryFilters, page: categoryPagination.page + 1 })}
                       disabled={categoryPagination.page >= categoryPagination.totalPages}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      type="button"
                     >
                       Próxima
+                      <svg className="h-4 w-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
                     </Button>
                   </div>
                 </div>
@@ -968,38 +1006,30 @@ const StockPage: React.FC = () => {
             </motion.div>
           </TabsContent>
 
-          {/* Products Tab - Corrigindo filtros */}
+          {/* Products Tab */}
           <TabsContent value="products" className="space-y-6 p-6">
-            <motion.div variants={itemVariants} className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <Input
-                  placeholder="Buscar produtos..."
-                  value={productFilters.search || ''}
-                  onChange={(e) => setProductFilters({ ...productFilters, search: e.target.value, page: 1 })}
-                  className="w-80 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                />
-                <Select
-                  value={productFilters.status || 'all'}
-                  onValueChange={(value) => setProductFilters({ 
-                    ...productFilters, 
-                    status: value === 'all' ? undefined : value as ProductStatus,
-                    page: 1 
-                  })}
-                >
-                  <SelectTrigger className="w-40 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                    <SelectItem value="all" className="dark:text-gray-300 dark:hover:bg-gray-700">Todos</SelectItem>
-                    {Object.entries(ProductStatusDescriptions).map(([key, value]) => (
-                      <SelectItem key={key} value={key} className="dark:text-gray-300 dark:hover:bg-gray-700">{value}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center space-x-4 w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-none">
+                  <Input
+                    placeholder="Buscar produtos..."
+                    value={productFilters.search || ''}
+                    onChange={(e) => setProductFilters({ ...productFilters, search: e.target.value, page: 1 })}
+                    className="w-full sm:w-80 pl-10 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                  />
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
+                </div>
               </div>
-              <Button 
-                onClick={() => setIsCreateProductModalOpen(true)}
-                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              <Button
+                onClick={() => {
+                  resetProductForm();
+                  setIsCreateProductModalOpen(true);
+                }}
+                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 text-white font-medium px-6 py-2 rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 cursor-pointer"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Novo Produto
@@ -1007,54 +1037,74 @@ const StockPage: React.FC = () => {
             </motion.div>
 
             <motion.div variants={itemVariants}>
-              <Card className="dark:bg-gray-800 dark:border-gray-700">
+              <Card className="dark:bg-gray-800 dark:border-gray-700 shadow-lg">
                 <CardContent className="p-0">
                   <Table>
                     <TableHeader>
-                      <TableRow className="dark:border-gray-700">
-                        <TableHead className="dark:text-gray-300">Código</TableHead>
-                        <TableHead className="dark:text-gray-300">Nome</TableHead>
-                        <TableHead className="dark:text-gray-300">Categoria</TableHead>
-                        <TableHead className="dark:text-gray-300">Estoque</TableHead>
-                        <TableHead className="dark:text-gray-300">Preço Unit.</TableHead>
-                        <TableHead className="dark:text-gray-300">Valor Total</TableHead>
-                        <TableHead className="dark:text-gray-300">Status</TableHead>
-                        <TableHead className="text-right dark:text-gray-300">Ações</TableHead>
+                      <TableRow className="dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Código</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Nome</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Categoria</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Quantidade</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Preço Unit.</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Valor Total</TableHead>
+                        <TableHead className="dark:text-gray-300 font-semibold text-center py-4">Ações</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {products.map((product) => {
-                        const stockStatus = getStockStatus(product.currentStock, product.minStock);
-                        const StockIcon = stockStatus.icon;
-                        
-                        return (
-                          <TableRow key={product.id} className="dark:border-gray-700">
-                            <TableCell className="font-mono text-sm dark:text-gray-300">{product.code}</TableCell>
-                            <TableCell className="font-medium dark:text-gray-200">{product.name}</TableCell>
-                            <TableCell className="dark:text-gray-300">{product.category?.name || 'N/A'}</TableCell>
-                            <TableCell>
-                              <div className="flex items-center space-x-2">
-                                <StockIcon className={`h-4 w-4 ${stockStatus.color === 'red' ? 'text-red-500' : stockStatus.color === 'orange' ? 'text-orange-500' : 'text-green-500'}`} />
-                                <span className="dark:text-gray-300">{product.currentStock} {product.unit}</span>
+                      {products.length > 0 ? (
+                        products.map((product) => (
+                          <TableRow key={product.id} className="dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/70 transition-colors">
+                            <TableCell className="font-mono text-sm dark:text-gray-300 text-center py-4">
+                              <div className="flex items-center justify-center">
+                                <Badge variant="outline" className="font-mono text-xs bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-700">
+                                  {product.code}
+                                </Badge>
                               </div>
                             </TableCell>
-                            <TableCell className="dark:text-gray-300">{formatCurrency(Number(product.unitPrice))}</TableCell>
-                            <TableCell className="dark:text-gray-300">{formatCurrency(Number(product.totalValue || 0))}</TableCell>
-                            <TableCell>
-                              <Badge variant={product.status === ProductStatus.ACTIVE ? "default" : "secondary"} 
-                                     className={product.status === ProductStatus.ACTIVE ? 
-                                       "bg-green-600 text-white dark:bg-green-600 dark:text-white" : 
-                                       "bg-gray-600 text-gray-300 dark:bg-gray-600 dark:text-gray-300"}>
-                                {ProductStatusDescriptions[product.status] || product.status}
-                              </Badge>
+                            <TableCell className="font-medium dark:text-gray-200 text-center py-4">
+                              <div className="flex items-center justify-center">
+                                <div className="flex items-center space-x-2">
+                                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                                  <span className="font-semibold">{product.name}</span>
+                                </div>
+                              </div>
                             </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end space-x-2">
+                            <TableCell className="dark:text-gray-300 text-center py-4">
+                              <div className="flex justify-center">
+                                <Badge variant="secondary" className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 px-3 py-1 rounded-full font-medium">
+                                  {product.category?.name || 'N/A'}
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center py-4">
+                              <div className="flex items-center justify-center space-x-2">
+                                <Package className="h-4 w-4 text-green-500" />
+                                <span className="dark:text-gray-300 font-medium">{product.currentStock} {product.unit}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="dark:text-gray-300 text-center py-4">
+                              <div className="flex justify-center">
+                                <Badge variant="outline" className="bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-green-200 dark:border-green-700 font-semibold">
+                                  {formatCurrency(Number(product.unitPrice))}
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell className="dark:text-gray-300 text-center py-4">
+                              <div className="flex justify-center">
+                                <Badge variant="outline" className="bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200 dark:border-orange-700 font-semibold">
+                                  {formatCurrency(Number(product.unitPrice) * Number(product.currentStock || 0))}
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center py-4">
+                              <div className="flex items-center justify-center space-x-2">
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleEditProduct(product)}
-                                  className="dark:text-gray-300 dark:hover:bg-gray-700"
+                                  className="hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 transition-all duration-200 cursor-pointer"
+                                  type="button"
                                 >
                                   <Edit className="h-4 w-4" />
                                 </Button>
@@ -1069,35 +1119,56 @@ const StockPage: React.FC = () => {
                                     });
                                     setIsDeleteModalOpen(true);
                                   }}
-                                  className="dark:text-gray-300 dark:hover:bg-gray-700"
+                                  className="hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 transition-all duration-200 cursor-pointer"
+                                  type="button"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </div>
                             </TableCell>
                           </TableRow>
-                        );
-                      })}
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8">
+                            <div className="flex flex-col items-center justify-center space-y-3">
+                              <Package className="h-12 w-12 text-gray-400" />
+                              <p className="text-gray-500 dark:text-gray-400 font-medium">
+                                Nenhum produto encontrado
+                              </p>
+                              <p className="text-gray-400 dark:text-gray-500 text-sm">
+                                Crie seu primeiro produto para começar
+                              </p>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
                 </CardContent>
-                <div className="flex items-center justify-between p-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
+
+                {/* Paginação melhorada para produtos */}
+                <div className="flex flex-col sm:flex-row items-center justify-between p-6 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 gap-4">
+                  <div className="text-sm text-gray-600 dark:text-gray-400 text-center sm:text-left">
                     Mostrando {Math.min((productPagination.page - 1) * productPagination.limit + 1, productPagination.total)} até{' '}
                     {Math.min(productPagination.page * productPagination.limit, productPagination.total)} de{' '}
                     {productPagination.total} produtos
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-3">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setProductFilters({ ...productFilters, page: productPagination.page - 1 })}
                       disabled={productPagination.page <= 1}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      type="button"
                     >
+                      <svg className="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
                       Anterior
                     </Button>
-                    <div className="flex items-center justify-center min-w-[100px] px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md">
+                    <div className="flex items-center justify-center min-w-[120px] px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm">
                       Página {productPagination.page} de {productPagination.totalPages}
                     </div>
                     <Button
@@ -1105,128 +1176,13 @@ const StockPage: React.FC = () => {
                       size="sm"
                       onClick={() => setProductFilters({ ...productFilters, page: productPagination.page + 1 })}
                       disabled={productPagination.page >= productPagination.totalPages}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      type="button"
                     >
                       Próxima
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-          </TabsContent>
-
-          {/* Movements Tab - Corrigindo filtros */}
-          <TabsContent value="movements" className="space-y-6 p-6">
-            <motion.div variants={itemVariants} className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <Select
-                  value={movementFilters.type || 'all'}
-                  onValueChange={(value) => setMovementFilters({ 
-                    ...movementFilters, 
-                    type: value === 'all' ? undefined : value as MovementType,
-                    page: 1 
-                  })}
-                >
-                  <SelectTrigger className="w-40 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                    <SelectValue placeholder="Tipo" />
-                  </SelectTrigger>
-                  <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                    <SelectItem value="all" className="dark:text-gray-300 dark:hover:bg-gray-700">Todos</SelectItem>
-                    {Object.entries(MovementTypeDescriptions).map(([key, value]) => (
-                      <SelectItem key={key} value={key} className="dark:text-gray-300 dark:hover:bg-gray-700">{value}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button 
-                onClick={() => setIsCreateMovementModalOpen(true)}
-                className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Nova Movimentação
-              </Button>
-            </motion.div>
-
-            <motion.div variants={itemVariants}>
-              <Card className="dark:bg-gray-800 dark:border-gray-700">
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="dark:border-gray-700">
-                        <TableHead className="dark:text-gray-300">Data</TableHead>
-                        <TableHead className="dark:text-gray-300">Produto</TableHead>
-                        <TableHead className="dark:text-gray-300">Tipo</TableHead>
-                        <TableHead className="dark:text-gray-300">Quantidade</TableHead>
-                        <TableHead className="dark:text-gray-300">Valor Unit.</TableHead>
-                        <TableHead className="dark:text-gray-300">Valor Total</TableHead>
-                        <TableHead className="dark:text-gray-300">Motivo</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {movements.map((movement) => {
-                        return (
-                          <TableRow key={movement.id} className="dark:border-gray-700">
-                            <TableCell className="dark:text-gray-300">{formatDate(movement.createdAt)}</TableCell>
-                            <TableCell>
-                              <div>
-                                <div className="font-medium dark:text-gray-200">{movement.product?.name}</div>
-                                <div className="text-sm text-muted-foreground">{movement.product?.code}</div>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center space-x-2">
-                                {getMovementIcon(movement.type)}
-                                <span className="dark:text-gray-300">
-                                  {MovementTypeDescriptions[movement.type as keyof typeof MovementTypeDescriptions] || movement.type}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="dark:text-gray-300">
-                              {movement.type === MovementType.ADJUSTMENT ? 
-                                `${movement.quantity > 0 ? '+' : ''}${movement.quantity}` : 
-                                movement.quantity
-                              } {movement.product?.unit}
-                            </TableCell>
-                            <TableCell className="dark:text-gray-300">
-                              {movement.unitPrice ? formatCurrency(Number(movement.unitPrice)) : 'N/A'}
-                            </TableCell>
-                            <TableCell className="dark:text-gray-300">
-                              {movement.totalValue ? formatCurrency(Number(movement.totalValue)) : 'N/A'}
-                            </TableCell>
-                            <TableCell className="dark:text-gray-300">{movement.reason || 'N/A'}</TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-                <div className="flex items-center justify-between p-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Mostrando {Math.min((movementPagination.page - 1) * movementPagination.limit + 1, movementPagination.total)} até{' '}
-                    {Math.min(movementPagination.page * movementPagination.limit, movementPagination.total)} de{' '}
-                    {movementPagination.total} movimentações
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setMovementFilters({ ...movementFilters, page: movementPagination.page - 1 })}
-                      disabled={movementPagination.page <= 1}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Anterior
-                    </Button>
-                    <div className="flex items-center justify-center min-w-[100px] px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md">
-                      Página {movementPagination.page} de {movementPagination.totalPages}
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setMovementFilters({ ...movementFilters, page: movementPagination.page + 1 })}
-                      disabled={movementPagination.page >= movementPagination.totalPages}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Próxima
+                      <svg className="h-4 w-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
                     </Button>
                   </div>
                 </div>
@@ -1256,37 +1212,19 @@ const StockPage: React.FC = () => {
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="description" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Descrição</Label>
-              <Textarea
-                id="description"
-                value={categoryForm.description || ''}
-                onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
-                placeholder="Descrição da categoria"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="flex items-center space-x-3 pt-2">
-              <Switch
-                id="isActive"
-                checked={categoryForm.isActive}
-                onCheckedChange={(checked) => setCategoryForm({ ...categoryForm, isActive: checked })}
-              />
-              <Label htmlFor="isActive" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Categoria ativa</Label>
-            </div>
           </div>
           <DialogFooter>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               onClick={() => setIsCreateCategoryModalOpen(false)}
-              className="border-stone-300 dark:border-gray-600 dark:text-gray-300"
+              className="border-stone-300 dark:border-gray-600 dark:text-gray-300 cursor-pointer"
             >
               Cancelar
             </Button>
-            <Button 
-              onClick={handleCreateCategorySubmit} 
+            <Button
+              onClick={handleCreateCategorySubmit}
               disabled={loading}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               {loading ? 'Criando...' : 'Criar'}
             </Button>
@@ -1314,37 +1252,19 @@ const StockPage: React.FC = () => {
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-description" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Descrição</Label>
-              <Textarea
-                id="edit-description"
-                value={categoryForm.description || ''}
-                onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
-                placeholder="Descrição da categoria"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="flex items-center space-x-3 pt-2">
-              <Switch
-                id="edit-isActive"
-                checked={categoryForm.isActive}
-                onCheckedChange={(checked) => setCategoryForm({ ...categoryForm, isActive: checked })}
-              />
-              <Label htmlFor="edit-isActive" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Categoria ativa</Label>
-            </div>
           </div>
           <DialogFooter>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               onClick={() => setIsEditCategoryModalOpen(false)}
-              className="border-stone-300 dark:border-gray-600 dark:text-gray-300"
+              className="border-stone-300 dark:border-gray-600 dark:text-gray-300 cursor-pointer"
             >
               Cancelar
             </Button>
-            <Button 
-              onClick={handleUpdateCategorySubmit} 
+            <Button
+              onClick={handleUpdateCategorySubmit}
               disabled={loading}
-              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700"
+              className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer"
             >
               {loading ? 'Atualizando...' : 'Atualizar'}
             </Button>
@@ -1352,7 +1272,7 @@ const StockPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Modal de Criação de Produto - Corrigindo Select de Status */}
+      {/* Modal de Criação de Produto */}
       <Dialog open={isCreateProductModalOpen} onOpenChange={setIsCreateProductModalOpen}>
         <DialogContent className="max-w-2xl bg-white dark:bg-gray-800 dark:text-gray-100">
           <DialogHeader>
@@ -1364,13 +1284,27 @@ const StockPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="product-code" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Código *</Label>
-              <Input
-                id="product-code"
-                value={productForm.code}
-                onChange={(e) => setProductForm({ ...productForm, code: e.target.value })}
-                placeholder="Código do produto"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
+              <div className="flex space-x-2">
+                <Input
+                  id="product-code"
+                  value={productForm.code}
+                  onChange={(e) => setProductForm({ ...productForm, code: e.target.value })}
+                  placeholder="Código do produto"
+                  className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProductForm({ ...productForm, code: generateProductCode() })}
+                  className="px-3 dark:border-gray-600 dark:text-gray-300 cursor-pointer"
+                  title="Gerar novo código"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </Button>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="product-name" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Nome *</Label>
@@ -1382,28 +1316,18 @@ const StockPage: React.FC = () => {
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor="product-description" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Descrição</Label>
-              <Textarea
-                id="product-description"
-                value={productForm.description || ''}
-                onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                placeholder="Descrição do produto"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
             <div className="space-y-2">
               <Label htmlFor="product-category" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Categoria *</Label>
               <Select
                 value={productForm.categoryId}
                 onValueChange={(value) => setProductForm({ ...productForm, categoryId: value })}
               >
-                <SelectTrigger className="dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                <SelectTrigger className="dark:border-gray-600 dark:bg-gray-700 dark:text-white cursor-pointer">
                   <SelectValue placeholder="Selecione uma categoria" />
                 </SelectTrigger>
-                <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                  {categories.filter(c => c.isActive).map((category) => (
-                    <SelectItem key={category.id} value={category.id} className="dark:text-gray-300 dark:hover:bg-gray-700">
+                <SelectContent className="dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300">
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
                       {category.name}
                     </SelectItem>
                   ))}
@@ -1421,29 +1345,7 @@ const StockPage: React.FC = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="product-minStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Estoque Mínimo</Label>
-              <Input
-                id="product-minStock"
-                type="number"
-                value={productForm.minStock || ''}
-                onChange={(e) => setProductForm({ ...productForm, minStock: e.target.value ? Number(e.target.value) : 0 })}
-                placeholder="0"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="product-maxStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Estoque Máximo</Label>
-              <Input
-                id="product-maxStock"
-                type="number"
-                value={productForm.maxStock || ''}
-                onChange={(e) => setProductForm({ ...productForm, maxStock: e.target.value ? Number(e.target.value) : null })}
-                placeholder="Opcional"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="product-currentStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Estoque Atual</Label>
+              <Label htmlFor="product-currentStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Quantidade</Label>
               <Input
                 id="product-currentStock"
                 type="number"
@@ -1475,35 +1377,19 @@ const StockPage: React.FC = () => {
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="product-status" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Status</Label>
-              <Select
-                value={productForm.status}
-                onValueChange={(value) => setProductForm({ ...productForm, status: value as ProductStatus })}
-              >
-                <SelectTrigger className="dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                  {Object.entries(ProductStatusDescriptions).map(([key, value]) => (
-                    <SelectItem key={key} value={key} className="dark:text-gray-300 dark:hover:bg-gray-700">{value}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateProductModalOpen(false)} className="border-stone-300 dark:border-gray-600 dark:text-gray-300">
+            <Button variant="outline" onClick={() => setIsCreateProductModalOpen(false)} className="border-stone-300 dark:border-gray-600 dark:text-gray-300 cursor-pointer">
               Cancelar
             </Button>
-            <Button onClick={handleCreateProductSubmit} disabled={loading} className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700">
+            <Button onClick={handleCreateProductSubmit} disabled={loading} className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer">
               {loading ? 'Criando...' : 'Criar'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal de Edição de Produto - Corrigindo Select de Status */}
+      {/* Modal de Edição de Produto */}
       <Dialog open={isEditProductModalOpen} onOpenChange={setIsEditProductModalOpen}>
         <DialogContent className="max-w-2xl bg-white dark:bg-gray-800 dark:text-gray-100">
           <DialogHeader>
@@ -1533,16 +1419,6 @@ const StockPage: React.FC = () => {
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor="edit-product-description" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Descrição</Label>
-              <Textarea
-                id="edit-product-description"
-                value={productForm.description || ''}
-                onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                placeholder="Descrição do produto"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
             <div className="space-y-2">
               <Label htmlFor="edit-product-category" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Categoria *</Label>
               <Select
@@ -1553,8 +1429,8 @@ const StockPage: React.FC = () => {
                   <SelectValue placeholder="Selecione uma categoria" />
                 </SelectTrigger>
                 <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                  {categories.filter(c => c.isActive).map((category) => (
-                    <SelectItem key={category.id} value={category.id} className="dark:text-gray-300 dark:hover:bg-gray-700">
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
                       {category.name}
                     </SelectItem>
                   ))}
@@ -1572,24 +1448,13 @@ const StockPage: React.FC = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-product-minStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Estoque Mínimo</Label>
+              <Label htmlFor="edit-product-currentStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Quantidade</Label>
               <Input
-                id="edit-product-minStock"
+                id="edit-product-currentStock"
                 type="number"
-                value={productForm.minStock || ''}
-                onChange={(e) => setProductForm({ ...productForm, minStock: e.target.value ? Number(e.target.value) : 0 })}
+                value={productForm.currentStock || ''}
+                onChange={(e) => setProductForm({ ...productForm, currentStock: e.target.value ? Number(e.target.value) : 0 })}
                 placeholder="0"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-product-maxStock" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Estoque Máximo</Label>
-              <Input
-                id="edit-product-maxStock"
-                type="number"
-                value={productForm.maxStock || ''}
-                onChange={(e) => setProductForm({ ...productForm, maxStock: e.target.value ? Number(e.target.value) : null })}
-                placeholder="Opcional"
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
@@ -1615,142 +1480,13 @@ const StockPage: React.FC = () => {
                 className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-product-status" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Status</Label>
-              <Select
-                value={productForm.status}
-                onValueChange={(value) => setProductForm({ ...productForm, status: value as ProductStatus })}
-              >
-                <SelectTrigger className="dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                  {Object.entries(ProductStatusDescriptions).map(([key, value]) => (
-                    <SelectItem key={key} value={key} className="dark:text-gray-300 dark:hover:bg-gray-700">{value}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditProductModalOpen(false)} className="border-stone-300 dark:border-gray-600 dark:text-gray-300">
+            <Button variant="outline" onClick={() => setIsEditProductModalOpen(false)} className="border-stone-300 dark:border-gray-600 dark:text-gray-300 cursor-pointer">
               Cancelar
             </Button>
-            <Button onClick={handleUpdateProductSubmit} disabled={loading} className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700">
+            <Button onClick={handleUpdateProductSubmit} disabled={loading} className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700 cursor-pointer">
               {loading ? 'Atualizando...' : 'Atualizar'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal de Criação de Movimentação */}
-      <Dialog open={isCreateMovementModalOpen} onOpenChange={setIsCreateMovementModalOpen}>
-        <DialogContent className="bg-white dark:bg-gray-800 dark:text-gray-100">
-          <DialogHeader>
-            <DialogTitle className="text-stone-900 dark:text-white">Nova Movimentação</DialogTitle>
-            <DialogDescription className="text-stone-600 dark:text-gray-400">
-              Registre uma movimentação de estoque.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="movement-product" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Produto *</Label>
-              <Select
-                value={movementForm.productId}
-                onValueChange={(value) => setMovementForm({ ...movementForm, productId: value })}
-              >
-                <SelectTrigger className="dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                  <SelectValue placeholder="Selecione um produto" />
-                </SelectTrigger>
-                <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                  {products.filter(p => p.status === 'ACTIVE').map((product) => (
-                    <SelectItem key={product.id} value={product.id} className="dark:text-gray-300 dark:hover:bg-gray-700">
-                      {product.code} - {product.name} (Estoque: {product.currentStock})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="movement-type" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Tipo de Movimentação *</Label>
-              <Select
-                value={movementForm.type}
-                onValueChange={(value) => setMovementForm({ ...movementForm, type: value as MovementType })}
-              >
-                <SelectTrigger className="dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
-                  {Object.entries(MovementTypeDescriptions).map(([key, value]) => (
-                    <SelectItem key={key} value={key} className="dark:text-gray-300 dark:hover:bg-gray-700">{value}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {movementForm.type === MovementType.ADJUSTMENT ? (
-              <div className="space-y-2">
-                <Label htmlFor="movement-newQuantity" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Nova Quantidade *</Label>
-                <Input
-                  id="movement-newQuantity"
-                  type="number"
-                  value={movementForm.newQuantity || ''}
-                  onChange={(e) => setMovementForm({ ...movementForm, newQuantity: e.target.value ? Number(e.target.value) : 0 })}
-                  placeholder="0"
-                  className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                />
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor="movement-quantity" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Quantidade *</Label>
-                <Input
-                  id="movement-quantity"
-                  type="number"
-                  value={movementForm.quantity || ''}
-                  onChange={(e) => setMovementForm({ ...movementForm, quantity: e.target.value ? Number(e.target.value) : 0 })}
-                  placeholder="0"
-                  className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                />
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="movement-unitPrice" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Preço Unitário</Label>
-              <Input
-                id="movement-unitPrice"
-                type="number"
-                step="0.01"
-                value={movementForm.unitPrice || ''}
-                onChange={(e) => setMovementForm({ ...movementForm, unitPrice: e.target.value ? Number(e.target.value) : 0 })}
-                placeholder="0,00"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="movement-reason" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Motivo *</Label>
-              <Input
-                id="movement-reason"
-                value={movementForm.reason}
-                onChange={(e) => setMovementForm({ ...movementForm, reason: e.target.value })}
-                placeholder="Motivo da movimentação"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="movement-description" className="text-stone-700 dark:text-gray-300 text-sm font-medium">Descrição</Label>
-              <Textarea
-                id="movement-description"
-                value={movementForm.description || ''}
-                onChange={(e) => setMovementForm({ ...movementForm, description: e.target.value })}
-                placeholder="Descrição adicional"
-                className="dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateMovementModalOpen(false)} className="border-stone-300 dark:border-gray-600 dark:text-gray-300">
-              Cancelar
-            </Button>
-            <Button onClick={handleCreateMovementSubmit} disabled={loading} className="bg-cyan-500 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-700">
-              {loading ? 'Registrando...' : 'Registrar'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1762,8 +1498,7 @@ const StockPage: React.FC = () => {
           <DialogHeader>
             <DialogTitle>Confirmar Exclusão</DialogTitle>
             <DialogDescription>
-              Tem certeza que deseja excluir {itemToDelete?.type === 'category' ? 'a categoria' : 'o produto'}{' '}
-              <span className="font-medium">&quot;{itemToDelete?.name}&quot;</span>?
+              Tem certeza que deseja excluir {itemToDelete?.name}?
               Esta ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>

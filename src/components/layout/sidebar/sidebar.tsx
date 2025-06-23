@@ -7,8 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { HiUsers, HiDocumentText, HiTemplate, HiMenuAlt2, HiX, HiPlus } from "react-icons/hi";
 import { TbPigMoney } from "react-icons/tb";
 import { CgShutterstock } from "react-icons/cg";
-import { RiMoneyDollarCircleLine } from "react-icons/ri";
-import { FaMoneyBill1Wave, FaFileInvoice } from "react-icons/fa6";
+import { FaFileInvoice } from "react-icons/fa6";
 import { FaUserClock, FaUserCog } from "react-icons/fa";
 import { GrUserWorker, GrDocumentVerified } from "react-icons/gr";
 import LottieLogo from "@/components/ui/LottieLogo";
@@ -16,17 +15,15 @@ import { getCookieClient } from "@/lib/cookieClient/cookieClient";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 
 // Definir todas as permissões em um único local para evitar duplicação
-const ALL_PERMISSIONS = {  
+const ALL_PERMISSIONS = {
   dashboard: ["dashboard:access"],
   backoffice: ["backoffice:access"],
-  workers: ["workers:read", "workers:write", "workers:delete"], 
-  documents: ["documents:read", "documents:write", "documents:delete"], 
+  workers: ["workers:read", "workers:write", "workers:delete"],
+  documents: ["documents:read", "documents:write", "documents:delete"],
   templates: ["templates:read", "templates:write", "templates:delete"],
-  timesheet: ["timesheet:read", "timesheet:write", "timesheet:delete"], 
-  payroll: ["payroll:read", "payroll:write", "payroll:delete"], 
-  payslip: ["payslip:read", "payslip:write", "payslip:delete"],
+  timesheet: ["timesheet:read", "timesheet:write", "timesheet:delete"],
   benefit: ["benefit:read", "benefit:write", "benefit:delete"],
-  stocks: ["stocks:read", "stocks:write", "stocks:delete"], 
+  stocks: ["stocks:read", "stocks:write", "stocks:delete"],
   invoices: ["invoices:read", "invoices:write", "invoices:delete"],
   visitors: ["visitors:read", "visitors:write", "visitors:delete"],
   providers: ["providers:read", "providers:write", "providers:delete"],
@@ -138,11 +135,11 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
           return;
         }
 
-      try {
-        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-        const response = await fetch(`${baseUrl}/api/permissions/me`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        try {
+          const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+          const response = await fetch(`${baseUrl}/api/permissions/me`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
 
           if (response.ok) {
             const data = await response.json();
@@ -256,7 +253,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
   // Definição de menus
   const allMenuItems = useMemo(() => [
     {
-      key: 'dashboard',  
+      key: 'dashboard',
       label: 'Dashboard',
       icon: <HiPlus size={21} />,
       href: '/pages/dashboard'
@@ -298,18 +295,6 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
       href: '/pages/timeSheet'
     },
     {
-      key: 'payroll',
-      label: 'Folha de Pagamento',
-      icon: <FaMoneyBill1Wave size={21} />,
-      href: '/pages/payroll'
-    },
-    {
-      key: 'payslip',
-      label: 'Holerites',
-      icon: <RiMoneyDollarCircleLine size={21} />,
-      href: '/pages/payslip'
-    },
-    {
       key: 'invoices',
       label: 'Notas Fiscais',
       icon: <FaFileInvoice size={21} />,
@@ -328,7 +313,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
       href: '/pages/provider'
     },
     {
-      key: 'stocks', 
+      key: 'stocks',
       label: 'Estoque de Produtos',
       icon: <CgShutterstock size={21} />,
       href: '/pages/stock'
@@ -395,7 +380,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
           <>
             {/* Logo */}
             <div className={`mx-auto ${isOpen ? 'p-5 pt-0' : 'p-3 justify-center'} ${isOpen ? 'mb-8' : 'mb-1'}`}>
-              <motion.div className={`${isOpen ? "w-32 h-32" : "w-12 h-12"} rounded-full flex items-center justify-center`}>
+              <motion.div className={`${isOpen ? "w-22 h-22" : "w-12 h-12"} rounded-full flex items-center justify-center`}>
                 <LottieLogo isOpen={isOpen} />
               </motion.div>
             </div>
@@ -438,9 +423,18 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
                         )}
 
                         {/* Ícone */}
-                        <div className={`flex items-center justify-center w-8 h-8 rounded-lg 
-                          ${active ? 'bg-cyan-200/80 dark:bg-cyan-800/40 text-cyan-700 dark:text-cyan-200' :
-                            'bg-blue-100/80 dark:bg-white/5 text-cyan-600 dark:text-cyan-300'}`}>
+                        <div
+                          className={`flex items-center justify-center w-8 h-8 rounded-lg
+                        ${isOpen
+                              ? (active
+                                ? 'bg-cyan-200/80 dark:bg-cyan-800/40 text-cyan-700 dark:text-cyan-200'
+                                : 'bg-blue-100/80 dark:bg-white/5 text-cyan-600 dark:text-cyan-300')
+                              : (active
+                                ? 'text-cyan-700 dark:text-cyan-200'
+                                : 'text-cyan-600 dark:text-cyan-300')
+                            }`
+                          }
+                        >
                           {item.icon}
                         </div>
 

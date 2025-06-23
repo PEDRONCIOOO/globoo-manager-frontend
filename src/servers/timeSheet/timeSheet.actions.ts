@@ -12,7 +12,7 @@ import {
   TimeSheetFilters,
   TimeSheetResponse 
 } from '@/types/timeSheet.type';
-
+import { timeSheetCache } from '@/lib/timeSheet/cache/timeSheetCache';
 
 // Extrai dados de TimeSheet da resposta da API, lidando com diferentes formatos
 // que o backend pode retornar (logs, timeSheets, etc.)
@@ -45,7 +45,12 @@ export async function getTimeSheets(filters?: TimeSheetFilters): Promise<TimeShe
       console.error('Token de autenticação não encontrado');
       return [];
     }
-    
+
+    // Gera uma chave única para o cache baseada nos filtros
+    const cacheKey = `all-timesheets-${JSON.stringify(filters || {})}`;
+    const cached = timeSheetCache.get<TimeSheet[]>(cacheKey);
+    if (cached) return cached;
+
     // Construir parâmetros de consulta
     const queryParams = new URLSearchParams();
     
@@ -74,6 +79,11 @@ export async function getTimeSheets(filters?: TimeSheetFilters): Promise<TimeShe
     
     // Verifica se a resposta contém um array de registros
     if (Array.isArray(timeSheets)) {
+      timeSheetCache.set(cacheKey, timeSheets);
+      // Se for busca por worker, salva também no cache específico
+      if (filters?.workerId) {
+        timeSheetCache.setWorkerTimeSheets(filters.workerId, timeSheets);
+      }
       return timeSheets;
     }
     
@@ -95,6 +105,11 @@ export async function getTimeSheetById(id: string): Promise<TimeSheet | null> {
       return null;
     }
     
+    // Tenta obter do cache
+    const cacheKey = `timesheet-${id}`;
+    const cached = timeSheetCache.get<TimeSheet>(cacheKey);
+    if (cached) return cached;
+
     // Obtém o token de autenticação
     const token = await getAuthToken();
     
@@ -114,6 +129,7 @@ export async function getTimeSheetById(id: string): Promise<TimeSheet | null> {
     
     // Verifica se a resposta contém um único registro
     if (timeSheet && !Array.isArray(timeSheet)) {
+      timeSheetCache.set(cacheKey, timeSheet);
       return timeSheet;
     }
     
@@ -162,15 +178,16 @@ export async function handleCreateTimeSheet(timeSheetData: CreateTimeSheetDTO): 
     if (response.data && response.data.success) {
       const newTimeSheet = extractTimeSheetData(response.data);
       
-      // Verifica se a resposta contém um único registro
+      // Invalida cache relacionado ao worker e geral
+      timeSheetCache.invalidateWorker(timeSheetData.workerId);
+      timeSheetCache.invalidate('all-timesheets');
       if (newTimeSheet && !Array.isArray(newTimeSheet)) {
+        timeSheetCache.set(`timesheet-${(newTimeSheet as TimeSheet).id}`, newTimeSheet);
         return { 
           success: true, 
           timeSheet: newTimeSheet 
         };
       }
-      
-      // Se a resposta não contiver um registro válido, retorna sucesso sem dados
       return { success: true };
     }
     
@@ -215,15 +232,20 @@ export async function handleUpdateTimeSheet(id: string, timeSheetData: UpdateTim
     if (response.data && response.data.success) {
       const updatedTimeSheet = extractTimeSheetData(response.data);
       
-      // Verifica se a resposta contém um único registro
+      // Invalida cache relacionado ao worker e geral
+      if (timeSheetData.workerId) {
+        timeSheetCache.invalidateWorker(timeSheetData.workerId);
+      }
+      // Invalida cache geral e específico do registro atualizado
+      timeSheetCache.invalidate('all-timesheets');
+      timeSheetCache.invalidate(`timesheet-${id}`);
       if (updatedTimeSheet && !Array.isArray(updatedTimeSheet)) {
+        timeSheetCache.set(`timesheet-${id}`, updatedTimeSheet);
         return { 
           success: true, 
           timeSheet: updatedTimeSheet 
         };
       }
-      
-      // Se a resposta não contiver um registro válido, retorna sucesso sem dados
       return { success: true };
     }
     
@@ -249,7 +271,7 @@ export async function handleDeleteTimeSheet(id: string): Promise<ApiResponse> {
     if (!id) {
       return { error: "ID é obrigatório para exclusão" };
     }
-
+    
     // Obtém o token de autenticação
     const token = await getAuthToken();
     
@@ -257,7 +279,11 @@ export async function handleDeleteTimeSheet(id: string): Promise<ApiResponse> {
     if (!token) {
       return { error: "Usuário não autenticado" };
     }
-    
+
+    // Busca o registro antes de deletar para invalidar o cache do worker
+    const timeSheet = await getTimeSheetById(id);
+    const workerId = timeSheet && 'workerId' in timeSheet ? timeSheet.workerId : undefined;
+
     // Faz a requisição DELETE para remover o registro de ponto
     const response = await api.delete<TimeSheetResponse>(`/timeSheets/${id}`, {
       headers: getAuthHeaders(token)
@@ -265,6 +291,9 @@ export async function handleDeleteTimeSheet(id: string): Promise<ApiResponse> {
 
     // Verifica se a resposta indica sucesso
     if (response.data && response.data.success) {
+      if (workerId) timeSheetCache.invalidateWorker(workerId);
+      timeSheetCache.invalidate('all-timesheets');
+      timeSheetCache.invalidate(`timesheet-${id}`);
       return { success: true };
     }
     
@@ -284,11 +313,14 @@ export async function getTimeSheetsByWorker(workerId: string): Promise<TimeSheet
     console.error('ID do funcionário não fornecido');
     return [];
   }
-
+  // Tenta cache específico do worker
+  const cached = timeSheetCache.getWorkerTimeSheets(workerId) as TimeSheet[] | null;
+  if (cached) return cached;
   // Chama a função TimeSheets com o filtro de Funcionário
-  return getTimeSheets({ workerId });
+  const result = await getTimeSheets({ workerId });
+  timeSheetCache.setWorkerTimeSheets(workerId, result);
+  return result;
 }
-
 
 // Busca registros de ponto por período
 export async function getTimeSheetsByDateRange(startDate: string, endDate: string): Promise<TimeSheet[]> {
@@ -296,8 +328,13 @@ export async function getTimeSheetsByDateRange(startDate: string, endDate: strin
     console.error('Datas de início e fim são obrigatórias');
     return [];
   }
-  // Chama a função TimeSheets com o filtro de Período
-  return getTimeSheets({ startDate, endDate });
+  // Gera uma chave de cache para o período
+  const cacheKey = `timesheets-range-${startDate}-${endDate}`;
+  const cached = timeSheetCache.get<TimeSheet[]>(cacheKey);
+  if (cached) return cached;
+  const result = await getTimeSheets({ startDate, endDate });
+  timeSheetCache.set(cacheKey, result);
+  return result;
 }
 
 // Busca registros de ponto por funcionário e data específica
@@ -306,54 +343,46 @@ export async function getTimeSheetsByWorkerAndDate(workerId: string, date: strin
     console.error('ID do funcionário e data são obrigatórios');
     return [];
   }
-  
+  // Chave de cache específica para worker+date
+  const cacheKey = `worker-date-${workerId}-${date}`;
+  const cached = timeSheetCache.get<TimeSheet[]>(cacheKey);
+  if (cached) return cached;
+
+  // Obtém o token de autenticação  
   try {
     const token = await getAuthToken();
-    
     if (!token) {
       console.error('Token de autenticação não encontrado');
       return [];
     }
-    
-    // Garante que a data esteja no formato correto YYYY-MM-DD
     let formattedDate = date;
     if (date.includes('T')) {
       formattedDate = date.split('T')[0];
     }
-    
-    // Usa exatamente o mesmo formato de data para a API
     const url = `/timeSheets?workerId=${workerId}&date=${formattedDate}`;
-    
     const response = await api.get<TimeSheetResponse>(url, {
       headers: getAuthHeaders(token)
     });
-    
-    // Log para debug
-    console.log('Resposta da API para filtro por funcionário e data:', response.data);
-    
     const timeSheets = extractTimeSheetData(response.data);
-    
+
     if (Array.isArray(timeSheets)) {
-      // Filtro adicional no front-end para garantir que apenas os registros do dia sejam exibidos
-      return timeSheets.filter(ts => {
-        // Extrai apenas a parte da data (YYYY-MM-DD) para comparação
+      const filtered = timeSheets.filter(ts => {
         const tsDate = typeof ts.date === 'string' 
           ? ts.date.includes('T') ? ts.date.split('T')[0] : ts.date
           : new Date(ts.date).toISOString().split('T')[0];
-          
         return tsDate === formattedDate;
       });
+      timeSheetCache.set(cacheKey, filtered);
+      return filtered;
     }
-    
     if (timeSheets && !Array.isArray(timeSheets)) {
-      // Se for um único registro, verifica se é do dia correto
       const tsDate = typeof timeSheets.date === 'string' 
         ? timeSheets.date.includes('T') ? timeSheets.date.split('T')[0] : timeSheets.date
         : new Date(timeSheets.date).toISOString().split('T')[0];
-        
-      return tsDate === formattedDate ? [timeSheets] : [];
+      const result = tsDate === formattedDate ? [timeSheets] : [];
+      timeSheetCache.set(cacheKey, result);
+      return result;
     }
-    
     return [];
   } catch (error) {
     console.error('Erro ao buscar registros por funcionário e data:', error);
