@@ -30,8 +30,8 @@ import {
   handleDeleteVisitor,
   handleCreateVisitorWithPhoto
 } from '@/servers/visitor/visitor.actions';
-import { DocumentType } from '@/types/enums.type';
-import { Visitor, VisitorStatus, VisitorFilters } from '@/types/visitor.type';
+import { DocumentType } from '@/types/api/enums.type';
+import { Visitor, VisitorStatus, VisitorFilters } from '@/types/visitor/visitor.type';
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

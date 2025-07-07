@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
+import { ApiResponse } from '@/types/api/api.type';
 import { 
   Visitor, 
   VisitorFilters,
@@ -14,8 +14,8 @@ import {
   VisitorListApiResponse,
   VisitorStatus,
   VisitorStats
-} from '@/types/visitor.type';
-import { DocumentType } from '@/types/enums.type';
+} from '@/types/visitor/visitor.type';
+import { DocumentType } from '@/types/api/enums.type';
 
 /**
  * Busca visitantes com filtros opcionais

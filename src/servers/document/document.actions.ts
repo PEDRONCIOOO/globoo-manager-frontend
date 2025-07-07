@@ -1,16 +1,16 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
+import { ApiResponse } from '@/types/api/api.type';
 import { 
   Document, 
   DocumentFilters,   
   UpdateDocumentDTO,
   DocumentsResponse 
-} from '@/types/document.type';
+} from '@/types/document/document.type';
 
 /**
  * Busca documentos com filtros opcionais

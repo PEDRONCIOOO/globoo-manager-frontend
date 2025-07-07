@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { TimeSheet } from "@/types/timeSheet.type";
-import { Worker } from "@/types/worker.type";
+import { TimeSheet } from "@/types/timeSheet/timeSheet.type";
+import { Worker } from "@/types/worker/worker.type";
 import { LogIn, LogOut, XCircle, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

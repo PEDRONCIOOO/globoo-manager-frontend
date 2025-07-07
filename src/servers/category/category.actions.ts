@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
+import { ApiResponse } from '@/types/api/api.type';
 import { 
   Category, 
   CategoryFilters,
@@ -13,7 +13,7 @@ import {
   CategoryApiResponse,
   CategoryListResponse,
   CategoryStats
-} from '@/types/category.type';
+} from '@/types/stock/category.type';
 
 /**
  * Busca categorias com filtros opcionais

@@ -28,7 +28,7 @@ import {
   handleCreateTemplate,
   getTemplateViewUrl,
 } from '@/servers/template/template.actions';
-import { Template, TemplateFilters, UpdateTemplateDTO } from '@/types/template.type';
+import { Template, TemplateFilters, UpdateTemplateDTO } from '@/types/template/template.type';
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

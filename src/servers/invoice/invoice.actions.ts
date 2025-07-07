@@ -1,17 +1,17 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
+import { ApiResponse } from '@/types/api/api.type';
 import { 
   Invoice, 
   InvoiceFilters,
   CreateInvoiceDTO,
   UpdateInvoiceDTO,
   PaginatedInvoiceResponse,  
-} from '@/types/invoice.type';
+} from '@/types/invoice/invoice.type';
 
 /**
  * Busca faturas com filtros opcionais

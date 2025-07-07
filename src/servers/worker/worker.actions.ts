@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
-import { Worker, CreateWorkerData, UpdateWorkerData, WorkerStats } from '@/types/worker.type';
+import { ApiResponse } from '@/types/api/api.type';
+import { Worker, CreateWorkerData, UpdateWorkerData, WorkerStats } from '@/types/worker/worker.type';
 import { workerCache } from '@/lib/worker/cache/workerCache';
 
 // Buscar todos os funcionários

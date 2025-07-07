@@ -1,4 +1,4 @@
-import { InvoiceStatus } from './enums.type';
+import { InvoiceStatus } from '../api/enums.type';
 
 export interface Invoice {
   id: string;

@@ -1,5 +1,5 @@
 import { getCookie, deleteCookie } from 'cookies-next';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 
 export function getCookieClient() {
   // Obtém o cookie pelo nome

@@ -28,8 +28,8 @@ import {
   handleDeleteProvider,
   handleCreateProvider
 } from '@/servers/provider/provider.actions';
-import { DocumentType } from '@/types/enums.type';
-import { Provider, ProviderStatus, CreateProviderRequest } from '@/types/provider.type';
+import { DocumentType } from '@/types/api/enums.type';
+import { Provider, ProviderStatus, CreateProviderRequest } from '@/types/provider/provider.type';
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

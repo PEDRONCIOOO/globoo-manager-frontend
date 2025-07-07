@@ -12,8 +12,8 @@ import { motion } from "framer-motion";
 import { 
     TimeSheet, 
     CreateTimeSheetDTO,         
-} from '@/types/timeSheet.type';
-import { Worker } from '@/types/worker.type';
+} from '@/types/timeSheet/timeSheet.type';
+import { Worker } from '@/types/worker/worker.type';
 import {   
     handleCreateTimeSheet,
     handleUpdateTimeSheet,

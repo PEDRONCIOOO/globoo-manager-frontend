@@ -29,16 +29,15 @@ import {
   Category,
   CategoryFilters,
   CreateCategoryRequest,
-} from '@/types/category.type';
+} from '@/types/stock/category.type';
 import {
   Product,
   ProductFilters,
-  CreateProductRequest,
-  ProductStats
-} from '@/types/product.type';
+  CreateProductRequest,  
+} from '@/types/stock/product.type';
 import {
   ProductStatus,
-} from '@/types/enums.type';
+} from '@/types/api/enums.type';
 
 // Importações dos services
 import {
@@ -48,8 +47,7 @@ import {
   handleDeleteCategory
 } from '@/servers/category/category.actions';
 import {
-  getProducts,
-  getProductStats,
+  getProducts,  
   handleCreateProduct,
   handleUpdateProduct,
   handleDeleteProduct
@@ -86,9 +84,6 @@ const StockPage: React.FC = () => {
   // Estados dos dados
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-
-  // Estados de estatísticas
-  const [productStats, setProductStats] = useState<ProductStats | null>(null);
 
   // Estados de modais e formulários
   const [isCreateCategoryModalOpen, setIsCreateCategoryModalOpen] = useState(false);
@@ -194,8 +189,6 @@ const StockPage: React.FC = () => {
     if (!checkAuthentication()) return;
 
     try {
-      const statsResult = await getProductStats();
-      if (statsResult) setProductStats(statsResult);
       clearError();
     } catch (err) {
       handleError('Erro ao carregar dashboard', err);
@@ -472,6 +465,14 @@ const StockPage: React.FC = () => {
     }).format(value);
   };
 
+  // Adicione esta função para calcular o valor total real do estoque somando todos os produtos
+  const calculateTotalStockValue = useCallback((): number => {
+    return products.reduce((total, product) => {
+      const productTotalValue = Number(product.unitPrice) * Number(product.currentStock || 0);
+      return total + productTotalValue;
+    }, 0);
+  }, [products]);
+
   // Efeitos
   useEffect(() => {
     loadInitialData();
@@ -636,7 +637,7 @@ const StockPage: React.FC = () => {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold dark:text-white">
-                      {formatCurrency(productStats?.totalStockValue || 0)}
+                      {formatCurrency(calculateTotalStockValue())}
                     </div>
                   </CardContent>
                 </Card>

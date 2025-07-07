@@ -65,8 +65,8 @@ import {
   Benefit, 
   CreateBenefitRequest,  
   BenefitTypeDescriptions
-} from '@/types/benefit.type'
-import { Worker } from '@/types/worker.type'
+} from '@/types/benefit/benefit.type'
+import { Worker } from '@/types/worker/worker.type'
 import { toast } from "sonner"
 
 // Animation variants

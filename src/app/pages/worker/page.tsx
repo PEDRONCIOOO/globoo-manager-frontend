@@ -30,8 +30,8 @@ import {
   handleUpdateWorker,
   handleDeleteWorker
 } from '@/servers/worker/worker.actions';
-import { Worker, CreateWorkerData, UpdateWorkerData } from '@/types/worker.type';
-import { ContractType, WorkerStatus } from '@/types/enums.type';
+import { Worker, CreateWorkerData, UpdateWorkerData } from '@/types/worker/worker.type';
+import { ContractType, WorkerStatus } from '@/types/api/enums.type';
 
 // Componente de Alerta personalizado para evitar conflitos com o componente do shadcn
 type AlertProps = {

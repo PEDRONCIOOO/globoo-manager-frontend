@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 
 // Função para obter cookie no servidor
 export async function getCookieServer() {

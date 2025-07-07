@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search } from "lucide-react";
-import { Worker } from "@/types/worker.type";
-import { TimeSheet } from "@/types/timeSheet.type";
+import { Worker } from "@/types/worker/worker.type";
+import { TimeSheet } from "@/types/timeSheet/timeSheet.type";
 import { getActiveWorkers } from "@/servers/worker/worker.actions";
 import { 
   getTimeSheets, 

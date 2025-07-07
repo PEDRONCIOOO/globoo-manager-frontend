@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
 
 // Interface para a resposta de login

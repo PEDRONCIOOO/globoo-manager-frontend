@@ -1,5 +1,5 @@
-import { ProductStatus } from './enums.type';
-import { StockMovement } from './StockMovement.type';
+import { ProductStatus } from '../api/enums.type';
+
 
 // Interface principal do produto
 export interface Product {
@@ -22,11 +22,7 @@ export interface Product {
     id: string;
     name: string;
     description?: string | null;
-  };
-  movements?: StockMovement[];
-  _count?: {
-    movements: number;
-  };
+  };  
 }
 
 // Interface para criação de produto

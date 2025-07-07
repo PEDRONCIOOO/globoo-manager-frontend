@@ -1,9 +1,9 @@
 "use server";
 
-import { api } from '@/services/api.service';
+import { api } from '@/services/client/client.service';
 import { getAuthToken, getAuthHeaders } from '@/lib/auth/auth';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
+import { ApiResponse } from '@/types/api/api.type';
 import { AxiosError } from 'axios';
 import { 
   TimeSheet, 
@@ -11,7 +11,7 @@ import {
   UpdateTimeSheetDTO, 
   TimeSheetFilters,
   TimeSheetResponse 
-} from '@/types/timeSheet.type';
+} from '@/types/timeSheet/timeSheet.type';
 import { timeSheetCache } from '@/lib/timeSheet/cache/timeSheetCache';
 
 // Extrai dados de TimeSheet da resposta da API, lidando com diferentes formatos

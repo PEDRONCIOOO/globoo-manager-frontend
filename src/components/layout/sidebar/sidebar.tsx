@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { HiUsers, HiDocumentText, HiTemplate, HiMenuAlt2, HiX, HiPlus } from "react-icons/hi";
+import { MdOutlineSupportAgent } from "react-icons/md";
 import { TbPigMoney } from "react-icons/tb";
 import { CgShutterstock } from "react-icons/cg";
 import { FaFileInvoice } from "react-icons/fa6";
@@ -23,6 +24,7 @@ const ALL_PERMISSIONS = {
   templates: ["templates:read", "templates:write", "templates:delete"],
   timesheet: ["timesheet:read", "timesheet:write", "timesheet:delete"],
   benefit: ["benefit:read", "benefit:write", "benefit:delete"],
+  support: ["support:read", "support:write", "support:delete"],
   stocks: ["stocks:read", "stocks:write", "stocks:delete"],
   invoices: ["invoices:read", "invoices:write", "invoices:delete"],
   visitors: ["visitors:read", "visitors:write", "visitors:delete"],
@@ -269,6 +271,12 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
       label: 'Funcionários',
       icon: <HiUsers size={21} />,
       href: '/pages/worker'
+    },
+    {
+      key: 'support',
+      label: 'Suporte',
+      icon: <MdOutlineSupportAgent size={21} />,
+      href: '/pages/support'
     },
     {
       key: 'benefit',

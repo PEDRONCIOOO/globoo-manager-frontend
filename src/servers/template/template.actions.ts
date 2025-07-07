@@ -2,14 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
-import { ApiResponse } from '@/types/api.type';
+import { ApiResponse } from '@/types/api/api.type';
 import { 
   Template, 
   TemplateFilters, 
   UpdateTemplateDTO,
   TemplatesResponse 
-} from '@/types/template.type';
-import { serverApi } from '@/services/server.service';
+} from '@/types/template/template.type';
+import { serverApi } from '@/services/server/server.service';
 import { getAuthToken } from '@/lib/auth/auth';
 
 

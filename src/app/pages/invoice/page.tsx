@@ -33,8 +33,8 @@ import {
   handleUploadInvoiceAttachment,
 } from '@/servers/invoice/invoice.actions';
 
-import { Invoice, InvoiceFilters, CreateInvoiceDTO, UpdateInvoiceDTO } from '@/types/invoice.type';
-import { InvoiceStatus } from '@/types/enums.type';
+import { Invoice, InvoiceFilters, CreateInvoiceDTO, UpdateInvoiceDTO } from '@/types/invoice/invoice.type';
+import { InvoiceStatus } from '@/types/api/enums.type';
 
 // Componente de Alerta personalizado para evitar conflitos com o componente do shadcn
 type AlertProps = {

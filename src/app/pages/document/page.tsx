@@ -28,9 +28,9 @@ import {
   handleCreateDocument,  
 } from '@/servers/document/document.actions';
 import { getWorkers } from '@/servers/worker/worker.actions';
-import { Document, DocumentFilters, UpdateDocumentDTO } from '@/types/document.type';
-import { Worker } from '@/types/worker.type';
-import { DocumentType as DocType } from '@/types/enums.type';
+import { Document, DocumentFilters, UpdateDocumentDTO } from '@/types/document/document.type';
+import { Worker } from '@/types/worker/worker.type';
+import { DocumentType as DocType } from '@/types/api/enums.type';
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardFooter, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

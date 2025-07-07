@@ -32,10 +32,10 @@ import { getVisitors, getVisitorStats } from '@/servers/visitor/visitor.actions'
 import { getProviders, getProviderStats } from '@/servers/provider/provider.actions';
 
 // Importar tipos necessários apenas
-import { Worker, WorkerStats } from '@/types/worker.type';
-import { TimeSheet } from '@/types/timeSheet.type';
-import { VisitorStats } from '@/types/visitor.type';
-import { ProviderStats } from '@/types/provider.type';
+import { Worker, WorkerStats } from '@/types/worker/worker.type';
+import { TimeSheet } from '@/types/timeSheet/timeSheet.type';
+import { VisitorStats } from '@/types/visitor/visitor.type';
+import { ProviderStats } from '@/types/provider/provider.type';
 
 // Interfaces para permissões e módulos dinâmicos
 interface UserData {

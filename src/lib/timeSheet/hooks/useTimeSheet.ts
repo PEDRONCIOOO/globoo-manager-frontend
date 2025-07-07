@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
-import { Worker } from '@/types/worker.type';
-import { TimeSheet } from '@/types/timeSheet.type';
+import { Worker } from '@/types/worker/worker.type';
+import { TimeSheet } from '@/types/timeSheet/timeSheet.type';
 import { 
   handleCreateTimeSheet,
   handleUpdateTimeSheet

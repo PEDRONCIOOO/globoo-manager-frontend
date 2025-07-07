@@ -1,4 +1,4 @@
-import { ContractType, WorkerStatus } from './enums.type';
+import { ContractType, WorkerStatus } from '../api/enums.type';
 
 export interface Worker {
   id: string;

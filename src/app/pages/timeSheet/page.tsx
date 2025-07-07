@@ -3,7 +3,7 @@ import { getActiveWorkers } from '@/servers/worker/worker.actions';
 import { getTimeSheets } from '@/servers/timeSheet/timeSheet.actions';
 import { formatDateForAPI } from '@/utils/date/date';
 import TimeSheetPageClient from '../../../components/pages/timeSheet/TimeSheetPageClient';
-import { TimeSheet } from '@/types/timeSheet.type';
+import { TimeSheet } from '@/types/timeSheet/timeSheet.type';
 
 // Skeleton component para loading
 function TimeSheetSkeleton() {
