@@ -31,8 +31,8 @@ interface SupportPageProps {
       tickets: Array<import('@/types/support/support.type').Ticket>;
       total: number;
    } | null;
-   estatisticas: import('@/types/support/support.type').EstatisticasSistema;
-   systemHealth: import('@/types/support/support.type').RespostaSaude;
+   estatisticas: import('@/types/support/support.type').EstatisticasSistema | null;
+   systemHealth: import('@/types/support/support.type').RespostaSaude | null;
 }
 export default function SupportPageComponent({ filters, ticketsData, estatisticas, systemHealth }: SupportPageProps) {
 
