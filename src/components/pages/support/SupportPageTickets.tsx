@@ -25,7 +25,6 @@ import { Separator } from '@/components/ui/separator';
 import { formatDate } from '@/app/pages/support/helper';
 import { Textarea } from '@/components/ui/textarea';
 import { enviarResposta, updateTicket } from '@/servers/support/support.action';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 
 
@@ -56,12 +55,9 @@ export function SupportTicketList({
 
     const totalPages = Math.ceil(total / pageSize);
     const [viewTicket, setViewTicket] = useState<boolean>(false);
-
-
     const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
     const [responseText, setResponseText] = useState<string>('');
     const [responseSubject, setResponseSubject] = useState<string>('');
-    const [attachments, setAttachments] = useState<File[]>([]);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [view, setView] = useState<boolean>(false);
 
@@ -70,25 +66,12 @@ export function SupportTicketList({
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);        
-    };
-
-    const handleCloseModal = () => {
+    };    const handleCloseModal = () => {
         setViewTicket(false);
         setSelectedTicket(null);
         setResponseText('');
         setResponseSubject('');
-        setAttachments([]);
         setIsSubmitting(false);
-    };
-
-    //inclui arquivo em anexo 
-    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const files = Array.from(event.target.files || []);
-        setAttachments(prev => [...prev, ...files]);
-    };
-    // remove arquivos do anexo
-    const removeAttachment = (index: number) => {
-        setAttachments(prev => prev.filter((_, i) => i !== index));
     };
 
     const handleSubmitResponse = async () => {

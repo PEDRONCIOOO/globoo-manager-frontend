@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LoadingSpinner, SupportDashboard, SupportFilters, SupportStats, SupportSystemHealth } from '@/app/pages/support/helper';
+import { LoadingSpinner, SupportDashboard, SupportFilters, SupportStats } from '@/app/pages/support/helper';
 import { motion } from 'framer-motion';
 import { SupportTicketList } from './SupportPageTickets';
 
@@ -28,11 +28,11 @@ interface SupportPageProps {
       limit: number;
    };
    ticketsData: {
-      tickets: Array<any>;
+      tickets: Array<import('@/types/support/support.type').Ticket>;
       total: number;
    } | null;
-   estatisticas: any; // Defina o tipo correto para estatisticas
-   systemHealth: any; // Defina o tipo correto para systemHealth
+   estatisticas: import('@/types/support/support.type').EstatisticasSistema;
+   systemHealth: import('@/types/support/support.type').RespostaSaude;
 }
 export default function SupportPageComponent({ filters, ticketsData, estatisticas, systemHealth }: SupportPageProps) {
 

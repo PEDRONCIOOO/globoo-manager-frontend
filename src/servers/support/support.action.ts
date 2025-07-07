@@ -264,15 +264,36 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
       success: true,
       data: response.data,
       message: "Resposta enviada com sucesso!"
+    };  } catch (error: unknown) {
+    // Definir interface para erro de API
+    interface ApiError {
+      message?: string;
+      status?: number;
+      response?: {
+        data?: {
+          message?: string;
+        };
+        status?: number;
+      };
+      config?: {
+        url?: string;
+      };
+    }
+    
+    // Type guard para verificar se é um erro de API
+    const isApiError = (err: unknown): err is ApiError => {
+      return typeof err === 'object' && err !== null;
     };
-  } catch (error: any) {
+    
+    const apiError = isApiError(error) ? error : {};
+    
     // Log detalhado do erro
     console.error('Erro detalhado ao enviar resposta:', {
       ticketId,
-      error: error.message,
-      status: error.status,
-      response: error.response?.data,
-      config: error.config?.url,
+      error: apiError.message || 'Erro desconhecido',
+      status: apiError.status,
+      response: apiError.response?.data,
+      config: apiError.config?.url,
       dadosResposta: {
         ...dadosResposta,
         conteudo: dadosResposta.conteudo.substring(0, 100) + '...',
@@ -281,11 +302,11 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
     });
     
     // Tratamento específico para diferentes tipos de erro 500
-    if (error.response?.data?.message) {
-      return { error: `Erro do servidor: ${error.response.data.message}` };
+    if (apiError.response?.data?.message) {
+      return { error: `Erro do servidor: ${apiError.response.data.message}` };
     }
     
-    if (error.response?.status === 500) {
+    if (apiError.response?.status === 500) {
       return { error: "Erro interno do servidor. Verifique os logs do backend para mais detalhes." };
     }
     
