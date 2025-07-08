@@ -1,8 +1,7 @@
 import { Metadata } from 'next';
 import {
   getTickets,
-  getEstatisticasSistema,
-  getSystemHealth,
+  getEstatisticas,
 } from '@/servers/support/support.action';
 import { ErrorMessage } from './helper';
 import SupportPageComponent from '@/components/pages/support/SupportPageComponent';
@@ -16,16 +15,18 @@ export default async function SupportPage({
   searchParams
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
-}) {
-  // Await searchParams antes de usar
+}) {  // Await searchParams antes de usar
   const params = await searchParams;
 
+  // CORREÇÃO: Não aplicar filtro de data por padrão - mostrar todos os tickets
+  // Deixar que o usuário escolha o período se necessário
 
   // Agora use params em vez de searchParams
   const filters = {
     status: params.status as string,
     emailRemetente: params.emailRemetente as string,
     atendente: params.atendente as string,
+    // REMOVIDO: Filtro padrão de dataInicio e dataFim para mostrar todos os tickets
     dataInicio: params.dataInicio as string,
     dataFim: params.dataFim as string,
     page: params.page ? parseInt(params.page as string, 10) : 1,
@@ -34,15 +35,22 @@ export default async function SupportPage({
 
   // Buscar dados do servidor em paralelo
   const [
-    ticketsData,
+    rawTicketsData,
     estatisticas,
-    systemHealth
   ] = await Promise.all([
     getTickets(filters),
-    getEstatisticasSistema(),
-    getSystemHealth(),
+    getEstatisticas(7), // Buscar estatísticas dos últimos 7 dias
   ]);
-
+  
+  // Garantir que todos os campos necessários estejam presentes
+  const ticketsData = {
+    tickets: rawTicketsData?.tickets ?? [],
+    total: rawTicketsData?.total ?? 0,
+    itensPorPagina: rawTicketsData?.itensPorPagina ?? filters.limit,
+    pagina: rawTicketsData?.pagina ?? filters.page,
+    totalPaginas: rawTicketsData?.totalPaginas ?? 1,
+  };
+  
   // Verificar se houve erro ao carregar dados críticos
   if (!ticketsData) {
     return (
@@ -54,12 +62,13 @@ export default async function SupportPage({
       </div>
     );
   }
+  
   return (
     <SupportPageComponent
       filters={filters}
       ticketsData={ticketsData}
       estatisticas={estatisticas}
-      systemHealth={systemHealth}
+      systemHealth={null}
     />
   );
 }

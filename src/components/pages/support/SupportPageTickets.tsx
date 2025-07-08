@@ -1,13 +1,10 @@
 'use client';
 import {
     Mail,
-    ChevronLeft,
-    ChevronRight,
     Calendar,
     User,
     Eye,
     Reply,
-    MoreHorizontal,
     Paperclip,
     Clock,
     Send
@@ -17,7 +14,7 @@ import {
 } from '@/types/support/support.type';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,13 +23,10 @@ import { formatDate } from '@/app/pages/support/helper';
 import { Textarea } from '@/components/ui/textarea';
 import { enviarResposta, updateTicket } from '@/servers/support/support.action';
 import { toast } from 'sonner';
-
+import { useRouter } from 'next/navigation';
 
 export function SupportTicketList({
     tickets,
-    total,
-    currentPage,
-    pageSize
 }: {
     tickets: Ticket[];
     total: number;
@@ -42,9 +36,9 @@ export function SupportTicketList({
 
     const getStatusBadge = (status: string) => {
         const statusConfig = {
-            'recebido': { variant: 'destructive' as const, label: 'Recebido' },
-            'em_andamento': { variant: 'default' as const, label: 'Em Andamento' },
-            'respondido': { variant: 'secondary' as const, label: 'Respondido' },
+            'recebido': { variant: 'recebido' as const, label: 'Recebido' },
+            'em_andamento': { variant: 'andamento' as const, label: 'Em Andamento' },
+            'respondido': { variant: 'respondido' as const, label: 'Respondido' },
             'resolvido': { variant: 'outline' as const, label: 'Resolvido' },
             'fechado': { variant: 'outline' as const, label: 'Fechado' }
         };
@@ -53,20 +47,24 @@ export function SupportTicketList({
         return <Badge variant={config.variant} className='border-2 border-gray-500 text-black dark:text-gray-500'>{config.label}</Badge>;
     };
 
-    const totalPages = Math.ceil(total / pageSize);
     const [viewTicket, setViewTicket] = useState<boolean>(false);
+
     const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
     const [responseText, setResponseText] = useState<string>('');
     const [responseSubject, setResponseSubject] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [view, setView] = useState<boolean>(false);
 
+    const router = useRouter();
+
     const handleViewTicket = async (ticket: Ticket) => {
         setView(false)
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
-        setViewTicket(true);        
-    };    const handleCloseModal = () => {
+        setViewTicket(true);
+    };
+
+    const handleCloseModal = () => {
         setViewTicket(false);
         setSelectedTicket(null);
         setResponseText('');
@@ -74,42 +72,81 @@ export function SupportTicketList({
         setIsSubmitting(false);
     };
 
+
     const handleSubmitResponse = async () => {
         if (!selectedTicket || !responseText.trim()) return;
         setIsSubmitting(true);
 
-        await enviarResposta(selectedTicket.id, {
-            conteudo: responseText,
-            remetente: selectedTicket.emailRemetente,
-            assuntoResposta: responseSubject,
-        }).catch((error) => {
-            toast.error('Erro ao enviar resposta:' + error.message);
-            handleCloseModal();
-        }).finally(() => {
-            updateTicket(selectedTicket.id, {
-            status: 'respondido',
-            atendente: selectedTicket.atendente || '' 
-        })
-            toast.success('Resposta enviada com sucesso!');
-            handleCloseModal();
-        });
+        try {
+            // Primeiro envia a resposta
+            const responseResult = await enviarResposta(selectedTicket.id, {
+                conteudo: responseText,
+                remetente: selectedTicket.emailRemetente,
+                assuntoResposta: responseSubject,
+            });
 
+            if (responseResult.error) {
+                toast.error('Erro ao enviar resposta: ' + responseResult.error);
+                setIsSubmitting(false);
+                return;
+            }
+
+            // Depois atualiza o status do ticket
+            const updateResult = await updateTicket(selectedTicket.id, {
+                status: 'respondido',
+                atendente: selectedTicket.atendente || ''
+            });
+
+            if (updateResult.error) {
+                toast.error('Erro ao atualizar status: ' + updateResult.error);
+                setIsSubmitting(false);
+                return;
+            }
+
+            toast.success('Resposta enviada e ticket atualizado com sucesso!');
+            handleCloseModal();
+            router.refresh();
+        } catch (error) {
+            console.error('Erro inesperado:', error);
+            toast.error('Erro inesperado ao processar resposta');
+            setIsSubmitting(false);
+        }
     }
 
     const handleAnswerTicket = async (ticket: Ticket) => {
-        setView(true)
+        setView(true);
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);
-        await updateTicket(ticket.id, {
-            status: 'em_andamento',
-            atendente: ticket.atendente || ''
-        }).catch((error) => {
-            toast.error("Erro ao carregar dashboard:" + error.message);
-            handleCloseModal();
-        })       
-    }
+        
+        try {
+            const result = await updateTicket(ticket.id, {
+                status: 'em_andamento',
+                atendente: ticket.atendente || ''
+            });
 
+            if (result.error) {
+                toast.error("Erro ao atualizar status: " + result.error);
+                handleCloseModal();
+                return;
+            }
+
+            toast.success('Ticket marcado como "Em Andamento"');
+            router.refresh();
+        } catch (error) {
+            console.error('Erro inesperado:', error);
+            toast.error("Erro inesperado ao atualizar ticket");
+            handleCloseModal();
+        }
+    }
+    useEffect(() => {
+        const interval = setInterval(() => {
+            router.refresh();
+        }, 60000);
+        return () => {
+            clearInterval(interval);
+        };
+    }, [router]);
 
     return (
         <div className="space-y-4">
@@ -160,7 +197,6 @@ export function SupportTicketList({
                                     </div>
                                 )}
                             </div>
-
                             <div className="flex items-center gap-2 ml-4">
                                 <Button variant="outline" size="sm"
                                     onClick={() => handleViewTicket(ticket)}>
@@ -169,9 +205,7 @@ export function SupportTicketList({
                                 <Button variant="outline" size="sm" onClick={() => handleAnswerTicket(ticket)}>
                                     <Reply className="h-4 w-4 dark:text-white" />
                                 </Button>
-                                <Button variant="outline" size="sm">
-                                    <MoreHorizontal className="h-4 w-4 dark:text-white" />
-                                </Button>
+                                
                             </div>
                         </div>
                     </div>
@@ -179,9 +213,9 @@ export function SupportTicketList({
             </div>
 
             {/* Paginação */}
-            {totalPages > 1 && (
+            {/* {totalPages > 1 && (
                 <div className="flex items-center justify-between pt-4 border-t">
-                    <div className="text-sm text-muted-foreground">
+                    <div className="text-sm text-muted-foreground dark:text-white">
                         Mostrando {((currentPage - 1) * pageSize) + 1} até {Math.min(currentPage * pageSize, total)} de {total} tickets
                     </div>
 
@@ -189,8 +223,10 @@ export function SupportTicketList({
                         <Button
                             variant="outline"
                             size="sm"
-                            disabled={currentPage <= 1}  >
-                            <ChevronLeft className="h-4 w-4" />
+                            disabled={currentPage <= 1}
+                            onClick={handlePreviousPage}
+                            className='dark:text-white' >
+                            <ChevronLeft className="h-4 w-4 dark:text-white" />
                             Anterior
                         </Button>
                         <div className="flex items-center gap-1">
@@ -201,7 +237,8 @@ export function SupportTicketList({
                                         key={page}
                                         variant={currentPage === page ? "default" : "outline"}
                                         size="sm"
-                                        className="w-8 h-8">
+                                        onClick={() => handlePageChange(page)}
+                                        className="w-8 h-8 dark:text-white">
                                         {page}
                                     </Button>
                                 );
@@ -210,13 +247,16 @@ export function SupportTicketList({
                         <Button
                             variant="outline"
                             size="sm"
-                            disabled={currentPage >= totalPages}>
+                            disabled={currentPage >= totalPages}
+                            onClick={handleNextPage}
+                            className='dark:text-white'
+                        >
                             Próximo
                             <ChevronRight className="h-4 w-4 dark:text-white" />
                         </Button>
                     </div>
                 </div>
-            )}
+            )} */}
 
             {/* Modal de Visualização e Resposta do Ticket */}
             <Dialog open={viewTicket} onOpenChange={setViewTicket}>
@@ -308,7 +348,7 @@ export function SupportTicketList({
 
                                     {/* Texto da Resposta */}
                                     <div>
-                                        <Label htmlFor="response  dark:text-white">Mensagem de Resposta</Label>
+                                        <Label htmlFor="response" className="dark:text-white">Mensagem de Resposta</Label>
                                         <Textarea
                                             id="response"
                                             value={responseText}

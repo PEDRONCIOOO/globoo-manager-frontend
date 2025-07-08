@@ -7,7 +7,6 @@ import {
     Mail,
     Clock,
     Activity,
-    Database,
     MessageSquare,
     Zap,
     Filter,
@@ -22,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/utils/theme/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { forceSyncEmails } from '@/servers/support/support.action';
 import React from 'react';
 
 export const formatDate = (dateString: string | Date) => {
@@ -183,84 +183,96 @@ export function SupportSystemHealth({
 // Componente do Dashboard
 export function SupportDashboard({
     statistics,
-    systemHealth
+    systemHealth,
+    onRefresh
 }: {
     statistics: EstatisticasSistema | null;
     systemHealth?: RespostaSaude | null;
+    onRefresh?: () => void;
 }) {
+    
+    const handleSyncEmails = async () => {
+        try {
+            await forceSyncEmails(false);
+            onRefresh?.();
+        } catch {}
+    };
+
+    const handleDiagnostico = async () => {
+        try {
+            onRefresh?.();
+        } catch {}
+    };
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Filas do Sistema */}
-            {statistics && (
-                <Card className='shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800'>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Activity className="h-5 w-5 dark:text-white" />
-                            <p className='dark:text-white'>
-                                Filas do Sistema
-                            </p>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-3">
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm dark:text-white">Processamento Email</span>
-                                <Badge variant="outline">
-                                    <p className='dark:text-white'>
-                                        {statistics.filas?.emailProcessing?.waiting || 0} aguardando
-                                    </p>
-                                </Badge>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm dark:text-white">Envio Respostas</span>
-                                <Badge variant="outline">
-                                    <p className='dark:text-white'>
-                                        {statistics.filas?.responseSending?.active || 0} ativo
-                                    </p>
-                                </Badge>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm dark:text-white">Sincronização</span>
-                                <Badge variant="outline">
-                                    <p className='dark:text-white'>
-                                        {statistics.filas?.emailSync?.completed || 0} completo
-                                    </p>
-                                </Badge>
-                            </div>
+            <Card className='shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800'>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Activity className="h-5 w-5 dark:text-white" />
+                        <p className='dark:text-white'>
+                            Filas do Sistema
+                        </p>
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-3">
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm dark:text-white">Processamento Email</span>
+                            <Badge variant="outline">
+                                <p className='dark:text-white'>
+                                    {statistics?.filas?.emailProcessing?.waiting || 0} aguardando
+                                </p>
+                            </Badge>
                         </div>
-                    </CardContent>
-                </Card>
-            )}
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm dark:text-white">Envio Respostas</span>
+                            <Badge variant="outline">
+                                <p className='dark:text-white'>
+                                    {statistics?.filas?.responseSending?.active || 0} ativo
+                                </p>
+                            </Badge>
+                        </div>
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm dark:text-white">Sincronização</span>
+                            <Badge variant="outline">
+                                <p className='dark:text-white'>
+                                    {statistics?.filas?.emailSync?.completed || 0} completo
+                                </p>
+                            </Badge>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* Respostas */}
-            {statistics && (
-                <Card className='shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800'>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <MessageSquare className="h-5 w-5 dark:text-white" />
-                            <p className='dark:text-white'>
-                                Respostas
-                            </p>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-3">
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm dark:text-white">Total Enviadas</span>
-                                <span className="font-medium">{statistics.respostas?.enviadas || 0}</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm dark:text-white">Falhadas</span>
-                                <span className="font-medium text-red-600">{statistics.respostas?.falhadas || 0}</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-sm dark:text-white">Pendentes</span>
-                                <span className="font-medium text-yellow-600">{statistics.respostas?.pendentes || 0}</span>
-                            </div>
+            <Card className='shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800'>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <MessageSquare className="h-5 w-5 dark:text-white" />
+                        <p className='dark:text-white'>
+                            Respostas
+                        </p>
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-3">
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm dark:text-white">Aguardando</span>
+                            <span className="font-medium text-orange-600 dark:text-orange-400">{statistics?.tickets?.porStatus?.pendente || 0}</span>
                         </div>
-                    </CardContent>
-                </Card>
-            )}
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm dark:text-white">Em Andamento</span>
+                            <span className="font-medium text-yellow-600 dark:text-yellow-400">{statistics?.tickets?.porStatus?.em_andamento || 0}</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm dark:text-white">Respondidos</span>
+                            <span className="font-medium text-green-600 dark:text-green-400">{statistics?.tickets?.porStatus?.resolvido || 0}</span>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* Ações Rápidas */}
             <Card className='shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800'>
@@ -273,33 +285,33 @@ export function SupportDashboard({
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                    <Button className="w-full" variant="outline">
+                    <Button 
+                        className="w-full" 
+                        variant="outline"
+                        onClick={handleSyncEmails}
+                    >
                         <RefreshCw className="h-4 w-4 mr-2 dark:text-white" />
                         <p className='dark:text-white'>
                             Sincronizar Emails
                         </p>
                     </Button>
-                    <Button className="w-full" variant="outline">
-                        <Database className="h-4 w-4 mr-2 dark:text-white" />
-                        <p className='dark:text-white'>
-                            Limpar Filas
-                        </p>
-                    </Button>
-                    <Button className="w-full" variant="outline">
+                    <Button 
+                        className="w-full" 
+                        variant="outline"
+                        onClick={handleDiagnostico}
+                    >
                         <Settings className="h-4 w-4 mr-2 dark:text-white" />
                         <p className='dark:text-white'>
-                            Diagnóstico Completo
+                            Diagnóstico do Sistema
                         </p>
                     </Button>
 
-                    {systemHealth && (
-                        <div className="pt-3 ">
-                            <hr className='text-gray-300 mb-4' />
-                            <p className="text-xs text-muted-foreground">
-                                Sistema: {systemHealth.status === 'healthy' ? 'Online' : 'Com Problemas'}
-                            </p>
-                        </div>
-                    )}
+                    <div className="pt-3 ">
+                        <hr className='text-gray-300 mb-4' />
+                        <p className="text-xs text-muted-foreground">
+                            Sistema: {systemHealth?.status === 'healthy' ? 'Online' : 'Verificando...'}
+                        </p>
+                    </div>
                 </CardContent>
             </Card>
         </div>

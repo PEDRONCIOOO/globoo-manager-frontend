@@ -4,7 +4,7 @@ export interface Ticket {
   assunto: string;
   corpo: string;
   idioma: string;
-  status: 'recebido' | 'em_andamento' | 'respondido' | 'resolvido' | 'fechado';
+  status: 'recebido' | 'em_andamento' | 'respondido' | 'resolvido' | 'fechado' | 'respondido';
   emailRemetente: string;
   nomeRemetente: string;
   recebidoEm: Date;
@@ -13,6 +13,7 @@ export interface Ticket {
   messageId: string;
   temAnexos: boolean;
   createdAt: Date;
+  
 }
 
 

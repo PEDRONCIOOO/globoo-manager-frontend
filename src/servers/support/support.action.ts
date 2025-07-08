@@ -3,12 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
 import { ApiResponse } from '@/types/api/api.type';
-import { 
+import {
   Ticket,
   TicketCompleto,
-  RespostaTicket,  
-  EstatisticasSistema,  
-  RespostaSaude, 
+  RespostaTicket,
+  EstatisticasSistema,
 } from '@/types/support/support.type';
 import { serverApi } from '@/services/server/server.service';
 import { getAuthToken } from '@/lib/auth/auth';
@@ -23,14 +22,14 @@ export async function getTickets(filters?: {
   dataFim?: string;
   page?: number;
   limit?: number;
-}): Promise<{ tickets: Ticket[]; total: number } | null> {
+}): Promise<{ tickets: Ticket[]; total: number, itensPorPagina: number, pagina: number, totalPaginas: number } | null> {
   try {
     const token = await getAuthToken();
     if (!token) {
       return null;
     }
     const api = serverApi(token);
-    
+
     // Criar parâmetros de consulta
     const queryParams = new URLSearchParams();
     if (filters) {
@@ -42,20 +41,27 @@ export async function getTickets(filters?: {
       if (filters.page) queryParams.append('page', String(filters.page));
       if (filters.limit) queryParams.append('limit', String(filters.limit));
     }
-    
+
     const queryString = queryParams.toString();
     const response = await api.get(`/support/tickets${queryString ? `?${queryString}` : ''}`);
-    
     if (response.data && response.data.tickets) {
       return {
         tickets: response.data.tickets,
-        total: response.data.total || response.data.tickets.length
+        total: response.data.total || response.data.tickets.length,
+        itensPorPagina: response.data.itensPorPagina || 10,
+        pagina: response.data.pagina || 1,
+        totalPaginas: response.data.totalPaginas || Math.ceil(response.data.total / (response.data.itensPorPagina || 10))
       };
     }
     return null;
-  } catch (error) {
-    console.error('Erro ao buscar tickets:', error);
-    return null;
+  } catch {
+    return {
+      tickets: [],
+      total: 0,
+      itensPorPagina: 10,
+      pagina: 1,
+      totalPaginas: 0
+    };
   }
 }
 
@@ -63,13 +69,13 @@ export async function getTickets(filters?: {
 export async function getTicketById(ticketId: string): Promise<TicketCompleto | null> {
   try {
     const token = await getAuthToken();
-    
+
     if (!token || !ticketId) {
       return null;
     }
     const api = serverApi(token);
     const response = await api.get(`/support/tickets/${ticketId}`);
-    
+
     if (response.data && response.data.ticket) {
       return response.data.ticket;
     }
@@ -93,16 +99,16 @@ export async function createTicket(dadosTicket: {
     if (!token) {
       return { error: "Não autorizado - faça login novamente" };
     }
-    
+
     if (!dadosTicket.assunto || !dadosTicket.conteudo || !dadosTicket.emailRemetente) {
       return { error: "Assunto, conteúdo e email do remetente são obrigatórios" };
     }
-    
+
     const api = serverApi(token);
     const response = await api.post('/support/tickets', dadosTicket);
-    
+
     revalidatePath('/pages/support');
-    
+
     return {
       success: true,
       data: response.data,
@@ -125,17 +131,17 @@ export async function updateTicket(ticketId: string, dadosAtualizacao: {
     if (!token) {
       return { error: "Não autorizado - faça login novamente" };
     }
-    
+
     if (!ticketId) {
       return { error: "ID do ticket é obrigatório" };
     }
-    
+
     const api = serverApi(token);
     const response = await api.put(`/support/tickets/${ticketId}`, dadosAtualizacao);
-    
+
     revalidatePath('/pages/support');
     revalidatePath(`/pages/support/${ticketId}`);
-    
+
     return {
       success: true,
       data: response.data,
@@ -160,7 +166,7 @@ export async function getTicketLogs(ticketId: string): Promise<Array<{
     }
     const api = serverApi(token);
     const response = await api.get(`/support/tickets/${ticketId}/logs`);
-    
+
     if (response.data && response.data.logs) {
       return response.data.logs;
     }
@@ -180,7 +186,7 @@ export async function getTicketRespostas(ticketId: string): Promise<RespostaTick
     }
     const api = serverApi(token);
     const response = await api.get(`/support/tickets/${ticketId}/responses`);
-    
+
     if (response.data && response.data.respostas) {
       return response.data.respostas;
     }
@@ -209,7 +215,7 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
     if (!token) {
       return { error: "Não autorizado - faça login novamente" };
     }
-    
+
     if (!ticketId || !dadosResposta.conteudo || !dadosResposta.remetente) {
       return { error: "Ticket ID, conteúdo e remetente são obrigatórios" };
     }
@@ -220,7 +226,7 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
         if (!anexo.nome || !anexo.conteudoBase64 || !anexo.tipoConteudo) {
           return { error: "Dados de anexo inválidos" };
         }
-        
+
         // Verificar tamanho do anexo (base64)
         const sizeInBytes = (anexo.conteudoBase64.length * 3) / 4;
         const maxSizeInMB = 10; // 10MB limite
@@ -241,75 +247,41 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
     if (!isValidTicketId) {
       return { error: "ID do ticket inválido" };
     }
-    
+
     const api = serverApi(token);
-    
+
     // Log para debug
     console.log('Enviando resposta para ticket:', ticketId);
     console.log('Dados da resposta:', {
       ...dadosResposta,
-      anexos: dadosResposta.anexos?.map(a => ({ 
-        nome: a.nome, 
+      anexos: dadosResposta.anexos?.map(a => ({
+        nome: a.nome,
         tipoConteudo: a.tipoConteudo,
-        tamanho: (a.conteudoBase64.length * 3) / 4 
+        tamanho: (a.conteudoBase64.length * 3) / 4
       }))
     });
-    
+
     const response = await api.post(`/support/tickets/${ticketId}/responses`, dadosResposta);
-    
+
     revalidatePath('/pages/support');
     revalidatePath(`/pages/support/${ticketId}`);
-    
+
     return {
       success: true,
       data: response.data,
       message: "Resposta enviada com sucesso!"
-    };  } catch (error: unknown) {
-    // Definir interface para erro de API
-    interface ApiError {
-      message?: string;
-      status?: number;
-      response?: {
-        data?: {
-          message?: string;
-        };
-        status?: number;
-      };
-      config?: {
-        url?: string;
-      };
-    }
-    
-    // Type guard para verificar se é um erro de API
-    const isApiError = (err: unknown): err is ApiError => {
-      return typeof err === 'object' && err !== null;
     };
-    
-    const apiError = isApiError(error) ? error : {};
-    
+  } catch (error) {
     // Log detalhado do erro
     console.error('Erro detalhado ao enviar resposta:', {
       ticketId,
-      error: apiError.message || 'Erro desconhecido',
-      status: apiError.status,
-      response: apiError.response?.data,
-      config: apiError.config?.url,
       dadosResposta: {
         ...dadosResposta,
         conteudo: dadosResposta.conteudo.substring(0, 100) + '...',
         anexos: dadosResposta.anexos?.length || 0
       }
     });
-    
-    // Tratamento específico para diferentes tipos de erro 500
-    if (apiError.response?.data?.message) {
-      return { error: `Erro do servidor: ${apiError.response.data.message}` };
-    }
-    
-    if (apiError.response?.status === 500) {
-      return { error: "Erro interno do servidor. Verifique os logs do backend para mais detalhes." };
-    }
-    
+
     return { error: handleApiError(error) };
   }
 }
@@ -322,12 +294,12 @@ export async function forceSyncEmails(completa: boolean = false): Promise<ApiRes
     if (!token) {
       return { error: "Não autorizado" };
     }
-    
+
     const api = serverApi(token);
     const response = await api.post('/support/sync', { completa });
-    
+
     revalidatePath('/pages/support');
-    
+
     return {
       success: true,
       data: response.data,
@@ -339,44 +311,52 @@ export async function forceSyncEmails(completa: boolean = false): Promise<ApiRes
 }
 
 // ==================== ESTATÍSTICAS ====================
-// Busca estatísticas gerais do sistema
-export async function getEstatisticasSistema(): Promise<EstatisticasSistema | null> {
+// Busca estatísticas consolidadas do sistema
+export async function getEstatisticas(dias: number = 7): Promise<EstatisticasSistema | null> {
   try {
     const token = await getAuthToken();
     if (!token) {
       return null;
     }
     const api = serverApi(token);
-    const response = await api.get('/support/statistics');
-    
-    if (response.data) {
-      return response.data;
-    }
-    return null;
-  } catch (error) {
-    console.error('Erro ao buscar estatísticas:', error);
-    return null;
-  }
-}
 
-// ==================== SISTEMA ====================
-// Verifica saúde do sistema
-export async function getSystemHealth(): Promise<RespostaSaude | null> {
-  try {
-    const token = await getAuthToken();
-    if (!token) {
-      return null;
-    }
-    const api = serverApi(token);
-    const response = await api.get('/support/health');
-    
+    const response = await api.get(`/support/statistics?dias=${dias}`);
     if (response.data) {
       return response.data;
     }
     return null;
-  } catch (error) {
-    console.error('Erro ao verificar saúde do sistema:', error);
-    return null;
+  } catch {
+    // Retornar estatísticas vazias em caso de erro para não quebrar o frontend
+    return {
+      tickets: {
+        total: 0,
+        abertos: 0,
+        em_andamento: 0,
+        resolvidos: 0,
+        fechados: 0,
+        porStatus: {
+          aberto: 0,
+          em_andamento: 0,
+          aguardando_usuario: 0,
+          pendente: 0,
+          resolvido: 0,
+          fechado: 0,
+        },
+      },
+      respostas: {
+        total: 0,
+        enviadas: 0,
+        falhadas: 0,
+        pendentes: 0,
+      },
+      filas: {
+        emailProcessing: { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 },
+        responseSending: { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 },
+        emailSync: { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 },
+      },
+      periodo: `Últimos ${dias} dias`,
+      consultadoEm: new Date().toISOString(),
+    };
   }
 }
 
