@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import {
   getTickets,
-  getEstatisticas,
+  getEstatisticasDiarias,
 } from '@/servers/support/support.action';
 import { ErrorMessage } from './helper';
 import SupportPageComponent from '@/components/pages/support/SupportPageComponent';
@@ -36,12 +36,12 @@ export default async function SupportPage({
   // Buscar dados do servidor em paralelo
   const [
     rawTicketsData,
-    estatisticas,
+    estatisticasDiarias
   ] = await Promise.all([
     getTickets(filters),
-    getEstatisticas(7), // Buscar estatísticas dos últimos 7 dias
+    getEstatisticasDiarias()
   ]);
-  
+
   // Garantir que todos os campos necessários estejam presentes
   const ticketsData = {
     tickets: rawTicketsData?.tickets ?? [],
@@ -50,7 +50,7 @@ export default async function SupportPage({
     pagina: rawTicketsData?.pagina ?? filters.page,
     totalPaginas: rawTicketsData?.totalPaginas ?? 1,
   };
-  
+
   // Verificar se houve erro ao carregar dados críticos
   if (!ticketsData) {
     return (
@@ -62,12 +62,12 @@ export default async function SupportPage({
       </div>
     );
   }
-  
+
   return (
     <SupportPageComponent
+      estatisticasDiarias={estatisticasDiarias}
       filters={filters}
       ticketsData={ticketsData}
-      estatisticas={estatisticas}
       systemHealth={null}
     />
   );

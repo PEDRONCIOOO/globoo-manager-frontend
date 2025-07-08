@@ -10,6 +10,7 @@ import {
     Send
 } from 'lucide-react';
 import {
+    RespostaTicket,
     Ticket,
 } from '@/types/support/support.type';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { formatDate } from '@/app/pages/support/helper';
 import { Textarea } from '@/components/ui/textarea';
-import { enviarResposta, updateTicket } from '@/servers/support/support.action';
+import { enviarResposta, getTicketRespostas, updateTicket } from '@/servers/support/support.action';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 
@@ -51,6 +52,8 @@ export function SupportTicketList({
 
     const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
     const [responseText, setResponseText] = useState<string>('');
+    const [responseSend, setResponseSend] = useState<boolean>(false);
+    const [responseSendText, setResponseSendText] = useState<RespostaTicket[]>([]);
     const [responseSubject, setResponseSubject] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [view, setView] = useState<boolean>(false);
@@ -58,6 +61,7 @@ export function SupportTicketList({
     const router = useRouter();
 
     const handleViewTicket = async (ticket: Ticket) => {
+        responseHasText(ticket.id);
         setView(false)
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
@@ -76,7 +80,6 @@ export function SupportTicketList({
     const handleSubmitResponse = async () => {
         if (!selectedTicket || !responseText.trim()) return;
         setIsSubmitting(true);
-
         try {
             // Primeiro envia a resposta
             const responseResult = await enviarResposta(selectedTicket.id, {
@@ -118,7 +121,7 @@ export function SupportTicketList({
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);
-        
+
         try {
             const result = await updateTicket(ticket.id, {
                 status: 'em_andamento',
@@ -148,12 +151,21 @@ export function SupportTicketList({
         };
     }, [router]);
 
+    async function responseHasText(id: string) {
+        await getTicketRespostas(id).then((res) => {
+            if (res && res.length > 0) {
+                setResponseSend(true);
+                setResponseSendText(res);
+            }
+        })
+    }
+
     return (
         <div className="space-y-4">
             {/* Lista de Tickets */}
             <div className="space-y-3">
                 {tickets.map((ticket) => (
-                    <div key={ticket.id} className="shadow-xl border border-stone-100 rounded-lg p-4 hover:bg-gray-200 dark:hover:bg-[#026B75] transition-colors">
+                    <div key={ticket.id} className="shadow-xl border border-stone-100 rounded-lg p-4 hover:bg-gray-200 dark:hover:bg-[#0E2032] transition-colors">
                         <div className="flex items-start justify-between">
                             <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-2">
@@ -199,64 +211,24 @@ export function SupportTicketList({
                             </div>
                             <div className="flex items-center gap-2 ml-4">
                                 <Button variant="outline" size="sm"
-                                    onClick={() => handleViewTicket(ticket)}>
+                                    onClick={() => handleViewTicket(ticket)}
+                                    className='hover:bg-green-400 dark:hover:bg-green-500'>
                                     <Eye className="h-4 w-4 dark:text-white" />
                                 </Button>
-                                <Button variant="outline" size="sm" onClick={() => handleAnswerTicket(ticket)}>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleAnswerTicket(ticket)}
+                                    disabled={ticket.status === 'respondido' || ticket.status === 'resolvido' || ticket.status === 'fechado'}
+                                    className='hover:bg-blue-400 dark:hover:bg-blue-500'>
                                     <Reply className="h-4 w-4 dark:text-white" />
                                 </Button>
-                                
+
                             </div>
                         </div>
                     </div>
                 ))}
             </div>
-
-            {/* Paginação */}
-            {/* {totalPages > 1 && (
-                <div className="flex items-center justify-between pt-4 border-t">
-                    <div className="text-sm text-muted-foreground dark:text-white">
-                        Mostrando {((currentPage - 1) * pageSize) + 1} até {Math.min(currentPage * pageSize, total)} de {total} tickets
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={currentPage <= 1}
-                            onClick={handlePreviousPage}
-                            className='dark:text-white' >
-                            <ChevronLeft className="h-4 w-4 dark:text-white" />
-                            Anterior
-                        </Button>
-                        <div className="flex items-center gap-1">
-                            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                                const page = i + 1;
-                                return (
-                                    <Button
-                                        key={page}
-                                        variant={currentPage === page ? "default" : "outline"}
-                                        size="sm"
-                                        onClick={() => handlePageChange(page)}
-                                        className="w-8 h-8 dark:text-white">
-                                        {page}
-                                    </Button>
-                                );
-                            })}
-                        </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={currentPage >= totalPages}
-                            onClick={handleNextPage}
-                            className='dark:text-white'
-                        >
-                            Próximo
-                            <ChevronRight className="h-4 w-4 dark:text-white" />
-                        </Button>
-                    </div>
-                </div>
-            )} */}
 
             {/* Modal de Visualização e Resposta do Ticket */}
             <Dialog open={viewTicket} onOpenChange={setViewTicket}>
@@ -328,6 +300,31 @@ export function SupportTicketList({
                                     <p className="text-sm whitespace-pre-wrap dark:text-white">{selectedTicket.corpo}</p>
                                 </div>
                             </div>
+
+
+                            <Separator />
+                            {/* Resposta do Email */}
+                            {responseSend &&
+                                <div>
+                                    <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Resposta
+                                    </Label>
+                                    {responseSendText.map((item, index) => (
+                                        <div key={index}>
+                                            <div className="mt-6 p-4 bg-white dark:bg-gray-900 border rounded-lg">
+                                                <p className="text-sm whitespace-pre-wrap dark:text-white">{item.conteudo}</p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Calendar className="h-4 w-4 text-gray-500 dark:text-white" />
+                                                <span className="text-sm dark:text-white">
+                                                    Respondido em: {formatDate(item.enviadoEm)}
+                                                </span>
+                                            </div>
+
+                                        </div>
+                                    ))}
+                                </div>
+                            }
 
                             <Separator />
                             {/* Formulário de Resposta */}

@@ -1,5 +1,5 @@
 "use server";
-
+ 
 import { revalidatePath } from 'next/cache';
 import { handleApiError } from '@/lib/errorHandler/errorHandler';
 import { ApiResponse } from '@/types/api/api.type';
@@ -8,10 +8,12 @@ import {
   TicketCompleto,
   RespostaTicket,
   EstatisticasSistema,
+  EstatisticasDiarias,
+  EstatisticasHistoricas,
 } from '@/types/support/support.type';
 import { serverApi } from '@/services/server/server.service';
 import { getAuthToken } from '@/lib/auth/auth';
-
+ 
 // ==================== TICKETS ====================
 // Busca todos os tickets com filtros opcionais
 export async function getTickets(filters?: {
@@ -29,7 +31,7 @@ export async function getTickets(filters?: {
       return null;
     }
     const api = serverApi(token);
-
+ 
     // Criar parâmetros de consulta
     const queryParams = new URLSearchParams();
     if (filters) {
@@ -41,7 +43,7 @@ export async function getTickets(filters?: {
       if (filters.page) queryParams.append('page', String(filters.page));
       if (filters.limit) queryParams.append('limit', String(filters.limit));
     }
-
+ 
     const queryString = queryParams.toString();
     const response = await api.get(`/support/tickets${queryString ? `?${queryString}` : ''}`);
     if (response.data && response.data.tickets) {
@@ -64,18 +66,18 @@ export async function getTickets(filters?: {
     };
   }
 }
-
+ 
 // Busca um ticket específico por ID
 export async function getTicketById(ticketId: string): Promise<TicketCompleto | null> {
   try {
     const token = await getAuthToken();
-
+ 
     if (!token || !ticketId) {
       return null;
     }
     const api = serverApi(token);
     const response = await api.get(`/support/tickets/${ticketId}`);
-
+ 
     if (response.data && response.data.ticket) {
       return response.data.ticket;
     }
@@ -85,7 +87,7 @@ export async function getTicketById(ticketId: string): Promise<TicketCompleto | 
     return null;
   }
 }
-
+ 
 // Cria um novo ticket
 export async function createTicket(dadosTicket: {
   assunto: string;
@@ -99,16 +101,16 @@ export async function createTicket(dadosTicket: {
     if (!token) {
       return { error: "Não autorizado - faça login novamente" };
     }
-
+ 
     if (!dadosTicket.assunto || !dadosTicket.conteudo || !dadosTicket.emailRemetente) {
       return { error: "Assunto, conteúdo e email do remetente são obrigatórios" };
     }
-
+ 
     const api = serverApi(token);
     const response = await api.post('/support/tickets', dadosTicket);
-
+ 
     revalidatePath('/pages/support');
-
+ 
     return {
       success: true,
       data: response.data,
@@ -118,7 +120,7 @@ export async function createTicket(dadosTicket: {
     return { error: handleApiError(error) };
   }
 }
-
+ 
 // Atualiza um ticket
 export async function updateTicket(ticketId: string, dadosAtualizacao: {
   status?: string;
@@ -131,17 +133,17 @@ export async function updateTicket(ticketId: string, dadosAtualizacao: {
     if (!token) {
       return { error: "Não autorizado - faça login novamente" };
     }
-
+ 
     if (!ticketId) {
       return { error: "ID do ticket é obrigatório" };
     }
-
+ 
     const api = serverApi(token);
     const response = await api.put(`/support/tickets/${ticketId}`, dadosAtualizacao);
-
+ 
     revalidatePath('/pages/support');
     revalidatePath(`/pages/support/${ticketId}`);
-
+ 
     return {
       success: true,
       data: response.data,
@@ -151,7 +153,7 @@ export async function updateTicket(ticketId: string, dadosAtualizacao: {
     return { error: handleApiError(error) };
   }
 }
-
+ 
 // Busca logs de um ticket
 export async function getTicketLogs(ticketId: string): Promise<Array<{
   id: string;
@@ -166,7 +168,7 @@ export async function getTicketLogs(ticketId: string): Promise<Array<{
     }
     const api = serverApi(token);
     const response = await api.get(`/support/tickets/${ticketId}/logs`);
-
+ 
     if (response.data && response.data.logs) {
       return response.data.logs;
     }
@@ -176,7 +178,7 @@ export async function getTicketLogs(ticketId: string): Promise<Array<{
     return null;
   }
 }
-
+ 
 // Busca respostas de um ticket
 export async function getTicketRespostas(ticketId: string): Promise<RespostaTicket[] | null> {
   try {
@@ -186,7 +188,7 @@ export async function getTicketRespostas(ticketId: string): Promise<RespostaTick
     }
     const api = serverApi(token);
     const response = await api.get(`/support/tickets/${ticketId}/responses`);
-
+ 
     if (response.data && response.data.respostas) {
       return response.data.respostas;
     }
@@ -196,7 +198,7 @@ export async function getTicketRespostas(ticketId: string): Promise<RespostaTick
     return null;
   }
 }
-
+ 
 // ==================== RESPOSTAS ====================
 // Envia uma resposta para um ticket
 export async function enviarResposta(ticketId: string, dadosResposta: {
@@ -215,18 +217,18 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
     if (!token) {
       return { error: "Não autorizado - faça login novamente" };
     }
-
+ 
     if (!ticketId || !dadosResposta.conteudo || !dadosResposta.remetente) {
       return { error: "Ticket ID, conteúdo e remetente são obrigatórios" };
     }
-
+ 
     // Validações adicionais
     if (dadosResposta.anexos) {
       for (const anexo of dadosResposta.anexos) {
         if (!anexo.nome || !anexo.conteudoBase64 || !anexo.tipoConteudo) {
           return { error: "Dados de anexo inválidos" };
         }
-
+ 
         // Verificar tamanho do anexo (base64)
         const sizeInBytes = (anexo.conteudoBase64.length * 3) / 4;
         const maxSizeInMB = 10; // 10MB limite
@@ -235,21 +237,21 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
         }
       }
     }
-
+ 
     // Validar formato do email do remetente
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(dadosResposta.remetente)) {
       return { error: "Email do remetente inválido" };
     }
-
+ 
     // Validar UUID do ticket
     const isValidTicketId = await isValidUUID(ticketId);
     if (!isValidTicketId) {
       return { error: "ID do ticket inválido" };
     }
-
+ 
     const api = serverApi(token);
-
+ 
     // Log para debug
     console.log('Enviando resposta para ticket:', ticketId);
     console.log('Dados da resposta:', {
@@ -260,12 +262,12 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
         tamanho: (a.conteudoBase64.length * 3) / 4
       }))
     });
-
+ 
     const response = await api.post(`/support/tickets/${ticketId}/responses`, dadosResposta);
-
+ 
     revalidatePath('/pages/support');
     revalidatePath(`/pages/support/${ticketId}`);
-
+ 
     return {
       success: true,
       data: response.data,
@@ -281,11 +283,11 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
         anexos: dadosResposta.anexos?.length || 0
       }
     });
-
+ 
     return { error: handleApiError(error) };
   }
 }
-
+ 
 // ==================== SINCRONIZAÇÃO ====================
 // Força sincronização de emails
 export async function forceSyncEmails(completa: boolean = false): Promise<ApiResponse> {
@@ -294,12 +296,12 @@ export async function forceSyncEmails(completa: boolean = false): Promise<ApiRes
     if (!token) {
       return { error: "Não autorizado" };
     }
-
+ 
     const api = serverApi(token);
     const response = await api.post('/support/sync', { completa });
-
+ 
     revalidatePath('/pages/support');
-
+ 
     return {
       success: true,
       data: response.data,
@@ -309,7 +311,7 @@ export async function forceSyncEmails(completa: boolean = false): Promise<ApiRes
     return { error: handleApiError(error) };
   }
 }
-
+ 
 // ==================== ESTATÍSTICAS ====================
 // Busca estatísticas consolidadas do sistema
 export async function getEstatisticas(dias: number = 7): Promise<EstatisticasSistema | null> {
@@ -319,7 +321,7 @@ export async function getEstatisticas(dias: number = 7): Promise<EstatisticasSis
       return null;
     }
     const api = serverApi(token);
-
+ 
     const response = await api.get(`/support/statistics?dias=${dias}`);
     if (response.data) {
       return response.data;
@@ -341,6 +343,7 @@ export async function getEstatisticas(dias: number = 7): Promise<EstatisticasSis
           pendente: 0,
           resolvido: 0,
           fechado: 0,
+          respondido: 0,
         },
       },
       respostas: {
@@ -359,13 +362,99 @@ export async function getEstatisticas(dias: number = 7): Promise<EstatisticasSis
     };
   }
 }
-
+ 
+// Busca estatísticas diárias do suporte
+export async function getEstatisticasDiarias(data?: string): Promise<EstatisticasDiarias | null> {
+  try {
+    const token = await getAuthToken();
+    if (!token) {
+      return null;
+    }
+    const api = serverApi(token);
+ 
+    // Criar parâmetros de consulta
+    const queryString = data ? `?data=${data}` : '';
+    const response = await api.get(`/support/statistics/daily${queryString}`);
+   
+    if (response.data) {
+      return response.data;
+    }
+    return null;
+  } catch (error) {
+    console.error('Erro ao buscar estatísticas diárias:', error);
+   
+    // Retornar estatísticas vazias em caso de erro
+    const dataAtual = data || new Date().toISOString().split('T')[0];
+    return {
+      data: dataAtual,
+      recebidos: 0,
+      abertos: 0,
+      emAndamento: 0,
+      respondidos: 0,
+      resolvidos: 0,
+      fechados: 0,
+      tempoMedioResposta: null,
+      ticketsComAnexos: 0,
+      respostasEnviadas: 0,
+      porIdioma: {},
+      porAtendente: {},
+    };
+  }
+}
+ 
+// Busca estatísticas históricas (múltiplos dias)
+export async function getEstatisticasHistoricas(dias: number = 7): Promise<EstatisticasHistoricas | null> {
+  try {
+    const token = await getAuthToken();
+    if (!token) {
+      return null;
+    }
+ 
+    // Validar parâmetro
+    if (dias < 1 || dias > 30) {
+      console.error('Número de dias deve estar entre 1 e 30');
+      return null;
+    }
+ 
+    const api = serverApi(token);
+    const response = await api.get(`/support/statistics/historical?dias=${dias}`);
+   
+    if (response.data) {
+      return response.data;
+    }
+    return null;
+  } catch (error) {
+    console.error('Erro ao buscar estatísticas históricas:', error);
+   
+    // Retornar estatísticas vazias em caso de erro
+    const hoje = new Date().toISOString().split('T')[0];
+    const dataInicio = new Date(Date.now() - (dias - 1) * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+   
+    return {
+      periodo: {
+        dias,
+        dataInicio,
+        dataFim: hoje,
+      },
+      totais: {
+        recebidos: 0,
+        respondidos: 0,
+        resolvidos: 0,
+        fechados: 0,
+        respostasEnviadas: 0,
+      },
+      estatisticasPorDia: [],
+      consultadoEm: new Date().toISOString(),
+    };
+  }
+}
+ 
 // ==================== UTILITÁRIOS ====================
 // Formata data para o formato esperado pela API
 export async function formatDateForApi(date: Date): Promise<string> {
   return date.toISOString();
 }
-
+ 
 // Valida UUID
 export async function isValidUUID(uuid: string): Promise<boolean> {
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

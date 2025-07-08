@@ -372,7 +372,6 @@ export default function DashboardPage() {
       
       if (response.ok) {
         const data = await response.json();
-        console.log('Resposta da API de permissões:', data);
         
         if (data.success && Array.isArray(data.permissions)) {
           return data.permissions;
@@ -432,7 +431,6 @@ export default function DashboardPage() {
         return;
       }
       const permissions = await fetchUserPermissions(token);
-      console.log('Permissões obtidas do banco:', permissions);
       
       setUserPermissions({
         role: userData.role,
@@ -451,18 +449,16 @@ export default function DashboardPage() {
 
   // Modificar a função fetchDashboardData com todas as dependências
   const fetchDashboardData = useCallback(async () => {
-    console.log("Iniciando fetchDashboardData");
     
     const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';    
 
     // Teste de conectividade básico
     try {
       const token = getCookieClient();
-      const testResponse = await fetch(`${baseURL}/api`, {
+      await fetch(`${baseURL}/api`, {
         method: 'HEAD',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      console.log(`Teste de conectividade: ${testResponse.ok ? 'Sucesso' : 'Falhou'} (${testResponse.status})`);
     } catch (error) {
       console.error('Falha ao conectar com a API:', error);
     }
@@ -470,7 +466,6 @@ export default function DashboardPage() {
     try {
       const token = getCookieClient();
       if (!token) {
-        console.log("Redirecionando: Token não encontrado");
         window.location.href = '/auth/login';
         return;
       }
@@ -500,7 +495,6 @@ export default function DashboardPage() {
       
       // Atualizar estado de permissões após busca (única vez)
       setUserPermissions(currentPermissions);
-      console.log("Permissões atualizadas:", currentPermissions);
 
       // Criar uma função local para verificar permissões
       const checkPermission = (permission: string): boolean => {

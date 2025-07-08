@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Package,
@@ -74,12 +74,12 @@ const StockPage: React.FC = () => {
       transition: { type: "spring", stiffness: 260, damping: 20 }
     }
   };
-
   // Estados principais
   const [activeTab, setActiveTab] = useState<'dashboard' | 'categories' | 'products'>('dashboard');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [initialDataLoaded, setInitialDataLoaded] = useState<boolean>(false);
 
   // Estados dos dados
   const [categories, setCategories] = useState<Category[]>([]);
@@ -182,9 +182,7 @@ const StockPage: React.FC = () => {
       return false;
     }
     return true;
-  }, []);
-
-  // Funções de carregamento de dados
+  }, []);  // Funções de carregamento de dados
   const loadDashboardData = useCallback(async () => {
     if (!checkAuthentication()) return;
 
@@ -265,24 +263,25 @@ const StockPage: React.FC = () => {
     } catch (err) {
       handleError('Erro ao carregar produtos filtrados', err);
     }
-  }, [checkAuthentication, clearError, handleError, dateFilter, filteredProductsPagination.page]);
-
-  const loadInitialData = useCallback(async () => {
-    if (!checkAuthentication()) return;
+  }, [checkAuthentication, clearError, handleError, dateFilter, filteredProductsPagination.page]);  const loadInitialData = useCallback(async () => {
+    if (!checkAuthentication() || initialDataLoaded) return;
 
     setLoading(true);
     try {
+      // Sempre carrega produtos e categorias, pois são necessários para o dashboard
       await Promise.all([
-        loadDashboardData(),
         loadCategories(),
         loadProducts()
       ]);
+      // loadDashboardData é chamado após ter os dados básicos
+      await loadDashboardData();
+      setInitialDataLoaded(true);
     } catch (err) {
       handleError('Erro ao carregar dados iniciais', err);
     } finally {
       setLoading(false);
     }
-  }, [loadDashboardData, loadCategories, loadProducts, checkAuthentication, handleError]);
+  }, [loadDashboardData, loadCategories, loadProducts, checkAuthentication, handleError, initialDataLoaded]);
 
   // Funções de manipulação de categorias
   const handleCreateCategorySubmit = async () => {
@@ -464,21 +463,32 @@ const StockPage: React.FC = () => {
       currency: 'BRL'
     }).format(value);
   };
-
   // Adicione esta função para calcular o valor total real do estoque somando todos os produtos
   const calculateTotalStockValue = useCallback((): number => {
+    if (!products || products.length === 0) return 0;
+    
     return products.reduce((total, product) => {
-      const productTotalValue = Number(product.unitPrice) * Number(product.currentStock || 0);
+      // Garantir que os valores são números válidos
+      const unitPrice = Number(product.unitPrice) || 0;
+      const currentStock = Number(product.currentStock) || 0;
+      const productTotalValue = unitPrice * currentStock;
+      
+      // Verificar se o resultado é um número válido
+      if (isNaN(productTotalValue)) {
+        console.warn('Valor inválido encontrado para produto:', product);
+        return total;
+      }
+      
       return total + productTotalValue;
     }, 0);
   }, [products]);
-
   // Efeitos
   useEffect(() => {
     loadInitialData();
-  }, [loadInitialData]);
-
-  useEffect(() => {
+  }, [loadInitialData]);  useEffect(() => {
+    // Só recarrega dados específicos se já tiver carregado os dados iniciais
+    if (!initialDataLoaded) return;
+    
     if (activeTab === 'categories') {
       loadCategories();
     } else if (activeTab === 'products') {
@@ -486,7 +496,7 @@ const StockPage: React.FC = () => {
     } else if (activeTab === 'dashboard') {
       loadDashboardData();
     }
-  }, [activeTab, loadCategories, loadProducts, loadDashboardData]);
+  }, [activeTab, loadCategories, loadProducts, loadDashboardData, initialDataLoaded]);
 
   // Adicione este useEffect para recarregar dados quando o filtro mudar
   useEffect(() => {
@@ -494,9 +504,15 @@ const StockPage: React.FC = () => {
       loadFilteredProducts();
     }
   }, [dateFilter, loadFilteredProducts, activeTab]);
-
-  // Calcular total de produtos em estoque
-  const totalProdutosEmEstoque = products.reduce((total, prod) => total + (prod.currentStock || 0), 0);
+  // Calcular total de produtos em estoque com verificação robusta
+  const totalProdutosEmEstoque = useMemo(() => {
+    if (!products || products.length === 0) return 0;
+    
+    return products.reduce((total, prod) => {
+      const stock = Number(prod.currentStock) || 0;
+      return total + stock;
+    }, 0);
+  }, [products]);
 
   return (
     <motion.div

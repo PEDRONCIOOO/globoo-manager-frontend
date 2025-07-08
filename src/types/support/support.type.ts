@@ -13,10 +13,10 @@ export interface Ticket {
   messageId: string;
   temAnexos: boolean;
   createdAt: Date;
-  
+ 
 }
-
-
+ 
+ 
 // Interface para ticket completo com logs e respostas
 export interface TicketCompleto extends Ticket {
   logs: Array<{
@@ -31,7 +31,7 @@ export interface TicketCompleto extends Ticket {
     enviadoEm: Date;
   }>;
 }
-
+ 
 // Interface para resposta de ticket
 export interface RespostaTicket {
   id: string;
@@ -42,9 +42,9 @@ export interface RespostaTicket {
   messageId?: string;
   status: 'enviado' | 'falhado' | 'aguardando';
 }
-
+ 
 // ==================== INTERFACES DE EMAIL ====================
-
+ 
 // Interface para dados de email recebido
 export interface EmailRecebido {
   emailId: string;
@@ -58,7 +58,7 @@ export interface EmailRecebido {
   hasAttachments: boolean;
   priority?: 'high' | 'normal' | 'low';
 }
-
+ 
 // Interface para dados de envio de resposta
 export interface DadosResposta {
   ticketId: string;
@@ -71,7 +71,7 @@ export interface DadosResposta {
     tipoConteudo: string;
   }>;
 }
-
+ 
 // Interface para anexo processado
 export interface AnexoProcessado {
   id: string;
@@ -84,9 +84,9 @@ export interface AnexoProcessado {
   dataModificacao: Date;
   conteudoBase64?: string;
 }
-
+ 
 // ==================== INTERFACES DE ESTATÍSTICAS ====================
-
+ 
 // Interface para estatísticas do sistema
 export interface EstatisticasSistema {
   tickets: {
@@ -94,7 +94,7 @@ export interface EstatisticasSistema {
     abertos: number;
     em_andamento: number;
     resolvidos: number;
-    fechados: number;
+    fechados: number;    
     porStatus: {
       aberto: number;
       em_andamento: number;
@@ -102,6 +102,7 @@ export interface EstatisticasSistema {
       pendente: number;
       resolvido: number;
       fechado: number;
+      respondido: number;
     };
   };
   respostas: {
@@ -115,11 +116,45 @@ export interface EstatisticasSistema {
     responseSending: QueueStats;
     emailSync: QueueStats;
   };
-  
+ 
   periodo: string;
   consultadoEm: string;
 }
-
+ 
+// Interface para estatísticas diárias do suporte
+export interface EstatisticasDiarias {
+  data: string;
+  recebidos: number;           // Tickets recebidos no dia
+  abertos: number;             // Tickets que foram abertos/criados no dia
+  emAndamento: number;         // Tickets que estão em andamento no dia
+  respondidos: number;         // Tickets que foram respondidos no dia
+  resolvidos: number;          // Tickets que foram resolvidos no dia
+  fechados: number;            // Tickets que foram fechados no dia
+  tempoMedioResposta: number | null; // Tempo médio de resposta em horas (para tickets respondidos no dia)
+  ticketsComAnexos: number;    // Tickets recebidos no dia que têm anexos
+  respostasEnviadas: number;   // Total de respostas enviadas no dia
+  porIdioma: Record<string, number>; // Distribuição por idioma dos tickets recebidos no dia
+  porAtendente: Record<string, number>; // Distribuição por atendente dos tickets atendidos no dia
+}
+ 
+// Interface para resposta de estatísticas históricas
+export interface EstatisticasHistoricas {
+  periodo: {
+    dias: number;
+    dataInicio: string;
+    dataFim: string;
+  };
+  totais: {
+    recebidos: number;
+    respondidos: number;
+    resolvidos: number;
+    fechados: number;
+    respostasEnviadas: number;
+  };
+  estatisticasPorDia: EstatisticasDiarias[];
+  consultadoEm: string;
+}
+ 
 // Interface para estatísticas de fila
 export interface QueueStats {
   waiting: number;
@@ -129,7 +164,7 @@ export interface QueueStats {
   delayed: number;
   paused: number;
 }
-
+ 
 // Interface para métricas de performance
 export interface MetricasPerformance {
   filas: Array<{
@@ -145,9 +180,9 @@ export interface MetricasPerformance {
   recomendacoes: string[];
   consultadoEm: string;
 }
-
+ 
 // ==================== INTERFACES DE CONFIGURAÇÃO ====================
-
+ 
 // Interface para configuração Microsoft
 export interface ConfiguracaoMicrosoft {
   configurationComplete: boolean;
@@ -156,7 +191,7 @@ export interface ConfiguracaoMicrosoft {
   clientSecret: boolean;
   consultadoEm: string;
 }
-
+ 
 // Interface para diagnóstico de conexão
 export interface DiagnosticoConexao {
   saudeGeral: 'ok' | 'aviso' | 'erro';
@@ -169,9 +204,9 @@ export interface DiagnosticoConexao {
   tempoResposta: number;
   consultadoEm: string;
 }
-
+ 
 // ==================== INTERFACES DE AUTENTICAÇÃO ====================
-
+ 
 // Interface para dados do usuário autenticado
 export interface UsuarioAutenticado {
   userId?: string;
@@ -179,15 +214,15 @@ export interface UsuarioAutenticado {
   role?: string;
   permissions?: string[];
 }
-
+ 
 // Interface para estatísticas de autenticação
 export interface EstatisticasAuth {
   blockedIps: number;
   recentFailures: number;
 }
-
+ 
 // ==================== INTERFACES DE FORMATAÇÃO ====================
-
+ 
 // Interface para opções de formatação de texto
 export interface OpcoesFormatacao {
   removerHtml?: boolean;
@@ -199,9 +234,9 @@ export interface OpcoesFormatacao {
   removerAssinaturas?: boolean;
   removerCitacoes?: boolean;
 }
-
+ 
 // ==================== INTERFACES DE RESPOSTA DA API ====================
-
+ 
 // Interface base para respostas da API
 export interface RespostaAPI<T = unknown> {
   message: string;
@@ -209,7 +244,7 @@ export interface RespostaAPI<T = unknown> {
   error?: string;
   timestamp: string;
 }
-
+ 
 // Interface para resposta de listagem paginada
 export interface RespostaListagem<T> extends RespostaAPI<T[]> {
   total: number;
@@ -217,13 +252,13 @@ export interface RespostaListagem<T> extends RespostaAPI<T[]> {
   limit: number;
   totalPages: number;
 }
-
+ 
 // Interface para resposta de criação
 export interface RespostaCriacao extends RespostaAPI {
   id: string;
   status: string;
 }
-
+ 
 // Interface para resposta de saúde do sistema
 export interface RespostaSaude {
   status: 'healthy' | 'degraded' | 'unhealthy';
@@ -237,29 +272,29 @@ export interface RespostaSaude {
   uptime: number;
   timestamp: string;
 }
-
+ 
 // ==================== TYPES E ENUMS ====================
-
+ 
 // Tipos para status de ticket
 export type StatusTicket = 'aberto' | 'em_andamento' | 'aguardando_usuario' | 'resolvido' | 'fechado';
-
+ 
 // Tipos para prioridade
 export type Prioridade = 'high' | 'normal' | 'low';
-
+ 
 // Tipos para método de autenticação
 export type MetodoAuth = 'api_key' | 'bearer_token';
-
+ 
 // Tipos para tipo de conteúdo de email
 export type TipoConteudo = 'text' | 'html';
-
+ 
 // Tipos para status de resposta
 export type StatusResposta = 'enviado' | 'falhado' | 'aguardando';
-
+ 
 // Tipos para saúde do sistema
 export type SaudeSistema = 'ok' | 'aviso' | 'erro';
-
+ 
 // ==================== INTERFACES DE JOBS/FILAS ====================
-
+ 
 // Interface para dados do job de processamento de email
 export interface EmailJobData {
   emailId: string;
@@ -271,7 +306,7 @@ export interface EmailJobData {
   hasAttachments: boolean;
   priority?: Prioridade;
 }
-
+ 
 // Interface para dados do job de resposta
 export interface ResponseJobData {
   ticketId: string;
@@ -286,4 +321,3 @@ export interface ResponseJobData {
     contentBytes: string;
   }>;
 }
-
