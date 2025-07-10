@@ -33,8 +33,10 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 // Content com animações e efeitos visuais aprimorados
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    showCloseButton?: boolean;
+  }
+>(({ className, children, showCloseButton = true, ...props }, ref) => {
   // Animações com framer-motion
   const variants = {
     hidden: { 
@@ -97,20 +99,23 @@ const DialogContent = React.forwardRef<
         >
           {children}
         </motion.div>
-        <DialogPrimitive.Close 
-          className={cn(
-            "absolute right-4 top-4 rounded-full opacity-70 transition-all",
-            "hover:opacity-100 hover:bg-stone-200 hover:scale-110",
-            "focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2",
-            "disabled:pointer-events-none",
-            "h-7 w-7 flex items-center justify-center cursor-pointer",
-            "dark:hover:bg-gray-700 dark:text-gray-300 dark:hover:text-white",
-            "dark:ring-offset-gray-800 dark:focus:ring-cyan-400"
-          )}
-        >
-          <X className="h-4 w-4" />
-          <span className="sr-only">Fechar</span>
-        </DialogPrimitive.Close>
+        {/* Botão de fechar - só renderiza se showCloseButton for true */}
+        {showCloseButton && (
+          <DialogPrimitive.Close 
+            className={cn(
+              "absolute right-4 top-4 rounded-full opacity-70 transition-all",
+              "hover:opacity-100 hover:bg-stone-200 hover:scale-110",
+              "focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2",
+              "disabled:pointer-events-none",
+              "h-7 w-7 flex items-center justify-center cursor-pointer",
+              "dark:hover:bg-gray-700 dark:text-gray-300 dark:hover:text-white",
+              "dark:ring-offset-gray-800 dark:focus:ring-cyan-400"
+            )}
+          >
+            <X className="h-4 w-4" />
+            <span className="sr-only">Fechar</span>
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPortal>
   );

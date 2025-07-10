@@ -41,7 +41,7 @@ import { getCurrentUserEmail } from '@/servers/user/user.actions';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 
-export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[], ticketLength?: number  }) {
+export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[], ticketLength?: number }) {
 
     const [viewTicket, setViewTicket] = useState<boolean>(false);
     const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -67,41 +67,30 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
             setTicketLengthState(ticketLength);
         }
     }, [ticketLength]);    // Detectar novos tickets e mostrar toast (sistema legado - será substituído)
+
     useEffect(() => {
         if (ticketLength !== undefined && ticketLength > ticketLengthState) {
-            if (ticketLengthState > 0) { // Evitar toast no carregamento inicial
-                // Este toast foi desabilitado pois o novo sistema de notificações já cuida disso
-                // const newTicketsCount = ticketLength - ticketLengthState;
-                // toast.info(`${newTicketsCount} novo${newTicketsCount > 1 ? 's' : ''} ticket${newTicketsCount > 1 ? 's' : ''} recebido${newTicketsCount > 1 ? 's' : ''}!`);
-            }
+
             setTicketLengthState(ticketLength);
         }
     }, [ticketLength, ticketLengthState]);
 
-  const handleDeclineTicket = async (ticket: Ticket) => {
-    try {
+    const handleDeclineTicket = async (ticket: Ticket) => {
 
-        // Atualizar o ticket removendo o atendente e voltando para status "recebido"
-        const result = await updateTicket(ticket.id, {
+        await updateTicket(ticket.id, {
             status: 'recebido',
             atendente: null
-        });
-
-        if (result.error) {
-            console.error('❌ Erro na atualização:', result.error);
-            toast.error('Erro ao remover atendente: ' + result.error);
+        }).catch((error) => {
+            console.error('❌ Erro na atualização:', error);
+            toast.error('Erro ao remover atendente: ' + error);
             return;
-        }
-
-        toast.warning('Ticket removido da sua responsabilidade e retornado para a fila');
-
-        router.refresh();
-
-    } catch (error) {
-        console.error('💥 Erro inesperado:', error);
-        toast.error('Erro inesperado ao remover atendente do ticket');
+        }).finally(() => {
+            toast.warning('Ticket removido da sua responsabilidade e retornado para a fila');
+            setTimeout(() => {
+                window.location.reload();
+            }, 1500);
+        })
     }
-}
 
     const handleViewTicket = async (ticket: Ticket) => {
         // Verificar se o ticket foi atualizado por outro usuário antes de abrir
@@ -110,8 +99,7 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);
-        router.refresh();        
-        
+        router.refresh();
     };
 
     const handleCloseModal = () => {
@@ -120,6 +108,8 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
         setResponseText('');
         setResponseSubject('');
         setIsSubmitting(false);
+        window.location.reload();
+       
     };
 
     const handleSubmitResponse = async () => {
@@ -132,58 +122,47 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
         }
 
         setIsSubmitting(true);
-        try {
-            // Obter email do usuário logado
-            const userEmail = await getCurrentUserEmail();
-            if (!userEmail) {
-                toast.error('Erro: Não foi possível obter dados do usuário logado');
-                setIsSubmitting(false);
-                return;
-            }
-
-            // Verificação adicional: se o ticket tem atendente, deve ser o usuário atual
-            if (selectedTicket.atendente && selectedTicket.atendente !== userEmail) {
-                toast.error(`Este ticket está sendo atendido por: ${selectedTicket.atendente}`);
-                setIsSubmitting(false);
-                return;
-            }
-
-            // Primeiro envia a resposta
-            const responseResult = await enviarResposta(selectedTicket.id, {
-                conteudo: responseText,
-                remetente: selectedTicket.emailRemetente,
-                assuntoResposta: responseSubject,
-            });
-
-            if (responseResult.error) {
-                toast.error('Erro ao enviar resposta: ' + responseResult.error);
-                setIsSubmitting(false);
-                return;
-            }
-
-            // Depois atualiza o status do ticket com o email do usuário logado como atendente
-            const updateResult = await updateTicket(selectedTicket.id, {
-                status: 'respondido',
-                atendente: userEmail
-            });
-
-            if (updateResult.error) {
-                toast.error('Erro ao atualizar status: ' + updateResult.error);
-                setIsSubmitting(false);
-                return;
-            }
-
-            toast.success('Resposta enviada com sucesso!');
-            handleCloseModal();
-            router.refresh();
-
-        } catch (error) {
-            console.error('Erro inesperado:', error);
-            toast.error('Erro inesperado ao processar resposta');
+        // Obter email do usuário logado
+        const userEmail = await getCurrentUserEmail();
+        if (!userEmail) {
+            toast.error('Erro: Não foi possível obter dados do usuário logado');
             setIsSubmitting(false);
+            return;
         }
+
+        // Verificação adicional: se o ticket tem atendente, deve ser o usuário atual
+        if (selectedTicket.atendente && selectedTicket.atendente !== userEmail) {
+            toast.error(`Este ticket está sendo atendido por: ${selectedTicket.atendente}`);
+            setIsSubmitting(false);
+            return;
+        }
+
+        // Primeiro envia a resposta
+        await enviarResposta(selectedTicket.id, {
+            conteudo: responseText,
+            remetente: selectedTicket.emailRemetente,
+            assuntoResposta: responseSubject,
+        }).catch((error) => {
+            toast.error('Erro ao enviar resposta: ' + error);
+            setIsSubmitting(false);
+            return;
+        })
+
+        // Depois atualiza o status do ticket com o email do usuário logado como atendente
+        await updateTicket(selectedTicket.id, {
+            status: 'respondido',
+            atendente: userEmail
+        }).catch((error) => {
+            toast.error('Erro ao atualizar status: ' + error);
+            setIsSubmitting(false);
+            return;
+        })
+
+        toast.success('Resposta enviada com sucesso!',);
+        handleCloseModal();
+
+
     }
-  
 
     const handleAnswerTicket = async (ticket: Ticket) => {
         // Verificar se o usuário pode assumir este ticket
@@ -191,45 +170,33 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
             toast.error('Este ticket já está sendo atendido por outro atendente');
             return;
         }
-
         // Verificar se já tem atendente e não é o usuário atual
         if (ticket.atendente && ticket.atendente !== currentUserEmail) {
             toast.error(`Este ticket já está sendo atendido por: ${ticket.atendente}`);
             return;
         }
-
         setView(true);
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);
-
-        try {
-            // Obter email do usuário logado
-            const userEmail = await getCurrentUserEmail();
-            if (!userEmail) {
-                toast.error('Erro: Não foi possível obter dados do usuário logado');
-                handleCloseModal();
-                return;
-            }
-
-            const result = await updateTicket(ticket.id, {
-                status: 'em_andamento',
-                atendente: userEmail
-            });
-
-            if (result.error) {
-                toast.error("Erro ao atualizar status: " + result.error);
-                handleCloseModal();
-                return;
-            }
-
-            toast.success('Ticket assumido e marcado como "Em Andamento"');
-            router.refresh();
-        } catch (error) {
-            console.error('Erro inesperado:', error);
-            toast.error("Erro inesperado ao atualizar ticket");
+        const userEmail = await getCurrentUserEmail();
+        if (!userEmail) {
+            toast.error('Erro: Não foi possível obter dados do usuário logado');
             handleCloseModal();
+            return;
         }
+
+        await updateTicket(ticket.id, {
+            status: 'em_andamento',
+            atendente: userEmail
+        }).catch((error) => {
+            toast.error("Erro ao atualizar status: " + error);
+            handleCloseModal();
+            return;
+        })
+        toast.success('Ticket assumido e marcado como "Em Andamento"');
+        router.refresh();
+
     }
 
     async function responseHasText(id: string) {
@@ -241,16 +208,15 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
         })
     }
 
-
     return (
         <div className="space-y-4">
-            {/* Lista de Tickets */}            <div className="space-y-3">
+            {/* Lista de Tickets */}
+            <div className="space-y-3">
                 {tickets.map((ticket) => (
-                    <div 
-                        key={ticket.id} 
+                    <div
+                        key={ticket.id}
                         data-ticket-id={ticket.id}
-                        className="shadow-xl border border-stone-100 rounded-lg p-4 hover:bg-gray-200 dark:hover:bg-[#0E2032] transition-colors"
-                    >
+                        className="shadow-xl border border-stone-100 rounded-lg p-4 hover:bg-gray-200 dark:hover:bg-[#0E2032] transition-colors">
                         <div className="flex items-start justify-between">
                             <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-2">
@@ -350,8 +316,8 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
             </div>
 
             {/* Modal de Visualização e Resposta do Ticket */}
-            <Dialog open={viewTicket} onOpenChange={setViewTicket}>
-                <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+            <Dialog open={viewTicket} onOpenChange={setViewTicket} >
+                <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto" showCloseButton={false}>
                     <DialogHeader>
                         <div className="flex items-center justify-between">
                             <DialogTitle className="text-xl font-semibold dark:text-white">
@@ -396,7 +362,6 @@ export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[]
                                                 </span>
                                             </div>
                                         )}
-
                                         {selectedTicket.temAnexos && (
                                             <div className="flex items-center gap-2">
                                                 <Paperclip className="h-4 w-4 text-gray-500 dark:text-white" />
