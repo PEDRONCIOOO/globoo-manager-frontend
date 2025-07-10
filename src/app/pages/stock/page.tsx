@@ -7,10 +7,10 @@ import {
   Plus,
   Edit,
   Trash2,
-  TrendingUp,
   BarChart3,
   Tag,
   Boxes,
+  Filter,
 } from 'lucide-react';
 
 // Importações dos componentes UI
@@ -461,27 +461,8 @@ const StockPage: React.FC = () => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
       currency: 'BRL'
-    }).format(value);
-  };
-  // Adicione esta função para calcular o valor total real do estoque somando todos os produtos
-  const calculateTotalStockValue = useCallback((): number => {
-    if (!products || products.length === 0) return 0;
-    
-    return products.reduce((total, product) => {
-      // Garantir que os valores são números válidos
-      const unitPrice = Number(product.unitPrice) || 0;
-      const currentStock = Number(product.currentStock) || 0;
-      const productTotalValue = unitPrice * currentStock;
-      
-      // Verificar se o resultado é um número válido
-      if (isNaN(productTotalValue)) {
-        console.warn('Valor inválido encontrado para produto:', product);
-        return total;
-      }
-      
-      return total + productTotalValue;
-    }, 0);
-  }, [products]);
+    }).format(value);  };
+  
   // Efeitos
   useEffect(() => {
     loadInitialData();
@@ -642,22 +623,7 @@ const StockPage: React.FC = () => {
                     <div className="text-2xl font-bold dark:text-white">{totalProdutosEmEstoque}</div>
                   </CardContent>
                 </Card>
-              </motion.div>
-
-              {/* Card Valor Total do Estoque */}
-              <motion.div variants={itemVariants}>
-                <Card className="dark:bg-gray-800 dark:border-gray-700">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium dark:text-gray-200">Valor Total do Estoque</CardTitle>
-                    <TrendingUp className="h-4 w-4 text-green-400" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold dark:text-white">
-                      {formatCurrency(calculateTotalStockValue())}
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
+              </motion.div>           
 
               {/* Card Total de Categorias */}
               <motion.div variants={itemVariants}>
@@ -668,6 +634,21 @@ const StockPage: React.FC = () => {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold dark:text-white">{categories.length}</div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+
+              {/* Card Quantidade de Produtos Filtrados */}
+              <motion.div variants={itemVariants}>
+                <Card className="dark:bg-gray-800 dark:border-gray-700">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium dark:text-gray-200">Produtos Filtrados</CardTitle>
+                    <Filter className="h-4 w-4 text-blue-400" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold dark:text-white">
+                      {(dateFilter.startDate || dateFilter.endDate) ? filteredProducts.length : 0}
+                    </div>
                   </CardContent>
                 </Card>
               </motion.div>
