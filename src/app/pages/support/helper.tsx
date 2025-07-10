@@ -4,12 +4,13 @@ import {
     CheckCircle,
     Mail,
     Clock,
-    RefreshCw,
     Calendar
 } from 'lucide-react';
-import { EstatisticasDiarias } from '@/types/support/support.type';
+import { EstatisticasDiarias, Ticket } from '@/types/support/support.type';
 import { cn } from '@/utils/theme/utils';
 import React from 'react';
+import { Badge } from '@/components/ui/badge';
+
 
 export const formatDate = (dateString: string | Date) => {
     const date = new Date(dateString);
@@ -76,21 +77,21 @@ export function SupportStats({ data }: {data: EstatisticasDiarias}) {
             color: 'text-green-600 dark:text-white',
             bgColor: 'bg-green-50 dark:bg-gray-700'
         },
-          {
-            title: 'Resovidos hoje',
-            value: data.resolvidos,
-            icon: RefreshCw,
-            color: 'text-green-600 dark:text-white',
-            bgColor: 'bg-green-50 dark:bg-gray-700'
-        }
+        //   {
+        //     title: 'Resovidos hoje',
+        //     value: data.resolvidos,
+        //     icon: RefreshCw,
+        //     color: 'text-green-600 dark:text-white',
+        //     bgColor: 'bg-green-50 dark:bg-gray-700'
+        // }
     ];
 
     return (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-5">
+        <div className="flex justify-around">
             {stats.map((stat, index) => {
                 const Icon = stat.icon;
                 return (
-                    <div key={index} className="flex items-center p-4 rounded-lg shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800">
+                    <div key={index} className="flex items-center w-full p-4 mx-4 rounded-lg shadow-lg border border-stone-100 dark:border-gray-700 dark:bg-gray-800">
                         <div className={cn("p-2 rounded-lg", stat.bgColor)}>
                             <Icon className={cn("h-5 w-5", stat.color)} />
                         </div>
@@ -105,4 +106,38 @@ export function SupportStats({ data }: {data: EstatisticasDiarias}) {
     );
 }
 
+    export const getStatusBadge = (status: string) => {
+        const statusConfig = {
+            'recebido': { variant: 'recebido' as const, label: 'Recebido' },
+            'em_andamento': { variant: 'andamento' as const, label: 'Em Andamento' },
+            'respondido': { variant: 'respondido' as const, label: 'Respondido' },
+            'resolvido': { variant: 'outline' as const, label: 'Resolvido' },
+            'fechado': { variant: 'outline' as const, label: 'Fechado' }
+        };
 
+        const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.recebido;
+        return <Badge variant={config.variant} className='border-2 border-gray-500 text-black dark:text-gray-500'>{config.label}</Badge>;
+    };
+
+       export const canUserRespondToTicket = (ticket: Ticket, currentUserEmail: string): boolean => {
+            // Se o ticket não tem atendente, qualquer um pode responder
+            if (!ticket.atendente) {
+                return true;
+            }
+    
+            // Se o ticket já tem atendente, só esse atendente pode responder
+            return ticket.atendente === currentUserEmail;
+        };
+    
+        // Função para verificar se o usuário atual pode assumir o ticket
+        // Previne que um ticket já assumido seja "roubado" por outro atendente
+       export const canUserTakeTicket = (ticket: Ticket, currentUserEmail: string): boolean => {
+            return !ticket.atendente || ticket.atendente === currentUserEmail;
+        }; 
+
+        // Função para verificar se o usuário pode remover o ticket da sua responsabilidade
+        // Só o atendente atual pode remover o ticket e retorná-lo para a fila
+        export const canUserRemoveTicket = (ticket: Ticket, currentUserEmail: string): boolean => {
+            // Só pode remover se tem atendente E o atendente é o usuário atual
+            return !!ticket.atendente && ticket.atendente === currentUserEmail;
+        };

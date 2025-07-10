@@ -124,7 +124,7 @@ export async function createTicket(dadosTicket: {
 // Atualiza um ticket
 export async function updateTicket(ticketId: string, dadosAtualizacao: {
   status?: string;
-  atendente?: string;
+  atendente: string | null;
   prioridade?: string;
   categoria?: string;
 }): Promise<ApiResponse> {
@@ -137,7 +137,6 @@ export async function updateTicket(ticketId: string, dadosAtualizacao: {
     if (!ticketId) {
       return { error: "ID do ticket é obrigatório" };
     }
- 
     const api = serverApi(token);
     const response = await api.put(`/support/tickets/${ticketId}`, dadosAtualizacao);
  
@@ -242,26 +241,14 @@ export async function enviarResposta(ticketId: string, dadosResposta: {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(dadosResposta.remetente)) {
       return { error: "Email do remetente inválido" };
-    }
- 
-    // Validar UUID do ticket
-    const isValidTicketId = await isValidUUID(ticketId);
-    if (!isValidTicketId) {
+    }    // Validar UUID do ticket
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(ticketId)) {
       return { error: "ID do ticket inválido" };
     }
  
-    const api = serverApi(token);
- 
-    // Log para debug
-    console.log('Enviando resposta para ticket:', ticketId);
-    console.log('Dados da resposta:', {
-      ...dadosResposta,
-      anexos: dadosResposta.anexos?.map(a => ({
-        nome: a.nome,
-        tipoConteudo: a.tipoConteudo,
-        tamanho: (a.conteudoBase64.length * 3) / 4
-      }))
-    });
+    const api = serverApi(token); 
+    
  
     const response = await api.post(`/support/tickets/${ticketId}/responses`, dadosResposta);
  
@@ -449,14 +436,23 @@ export async function getEstatisticasHistoricas(dias: number = 7): Promise<Estat
   }
 }
  
-// ==================== UTILITÁRIOS ====================
-// Formata data para o formato esperado pela API
-export async function formatDateForApi(date: Date): Promise<string> {
-  return date.toISOString();
+// ==================== NOTIFICAÇÕES ====================
+// Busca contagem de novos tickets desde um timestamp
+export async function getNewTicketsCount(since: string): Promise<{ count: number; timestamp: string } | null> {
+  try {
+    const token = await getAuthToken();
+    if (!token) {
+      return null;
+    }
+
+    const api = serverApi(token);
+    const response = await api.get(`/support/tickets/notifications/count?since=${since}`);
+    
+    return response.data;
+  } catch (error) {
+    console.error('Erro ao buscar contagem de novos tickets:', error);
+    return null;
+  }
 }
- 
-// Valida UUID
-export async function isValidUUID(uuid: string): Promise<boolean> {
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  return uuidRegex.test(uuid);
-}
+
+// ==================== ESTATÍSTICAS ====================

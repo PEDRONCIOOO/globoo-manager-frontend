@@ -5,7 +5,7 @@ const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export const api = axios.create({
     baseURL: `${baseURL}/api`, 
-    timeout: 30000,
+    timeout: 120000, // Aumentado para 120 segundos
     headers: {
         'Content-Type': 'application/json',
     },

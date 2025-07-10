@@ -7,65 +7,111 @@ import {
     Reply,
     Paperclip,
     Clock,
-    Send
+    Send,
+    LogOut
 } from 'lucide-react';
 import {
-    RespostaTicket,
-    Ticket,
-} from '@/types/support/support.type';
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle
+} from '@/components/ui/dialog';
+import {
+    canUserRespondToTicket,
+    canUserTakeTicket,
+    canUserRemoveTicket,
+    formatDate,
+    getStatusBadge
+} from '@/app/pages/support/helper';
+import {
+    enviarResposta,
+    getTicketRespostas,
+    updateTicket
+} from '@/servers/support/support.action';
+import { RespostaTicket, Ticket, } from '@/types/support/support.type';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { formatDate } from '@/app/pages/support/helper';
 import { Textarea } from '@/components/ui/textarea';
-import { enviarResposta, getTicketRespostas, updateTicket } from '@/servers/support/support.action';
+import { getCurrentUserEmail } from '@/servers/user/user.actions';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 
-export function SupportTicketList({
-    tickets,
-}: {
-    tickets: Ticket[];
-    total: number;
-    currentPage: number;
-    pageSize: number;
-}) {
-
-    const getStatusBadge = (status: string) => {
-        const statusConfig = {
-            'recebido': { variant: 'recebido' as const, label: 'Recebido' },
-            'em_andamento': { variant: 'andamento' as const, label: 'Em Andamento' },
-            'respondido': { variant: 'respondido' as const, label: 'Respondido' },
-            'resolvido': { variant: 'outline' as const, label: 'Resolvido' },
-            'fechado': { variant: 'outline' as const, label: 'Fechado' }
-        };
-
-        const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.recebido;
-        return <Badge variant={config.variant} className='border-2 border-gray-500 text-black dark:text-gray-500'>{config.label}</Badge>;
-    };
+export function SupportTicketList({ tickets, ticketLength }: { tickets: Ticket[], ticketLength?: number  }) {
 
     const [viewTicket, setViewTicket] = useState<boolean>(false);
-
     const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
     const [responseText, setResponseText] = useState<string>('');
     const [responseSend, setResponseSend] = useState<boolean>(false);
     const [responseSendText, setResponseSendText] = useState<RespostaTicket[]>([]);
     const [responseSubject, setResponseSubject] = useState<string>('');
-    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-    const [view, setView] = useState<boolean>(false);
-
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false); const [view, setView] = useState<boolean>(false);
+    const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
+    const [ticketLengthState, setTicketLengthState] = useState<number>(ticketLength || 0);
     const router = useRouter();
 
+    // Buscar email do usuário logado ao carregar o componente
+    useEffect(() => {
+        const fetchUserEmail = async () => {
+            const userEmail = await getCurrentUserEmail();
+            setCurrentUserEmail(userEmail);
+        };
+        fetchUserEmail();
+    }, []);    // Sincronizar o estado local com o prop ticketLength
+    useEffect(() => {
+        if (ticketLength !== undefined) {
+            setTicketLengthState(ticketLength);
+        }
+    }, [ticketLength]);    // Detectar novos tickets e mostrar toast (sistema legado - será substituído)
+    useEffect(() => {
+        if (ticketLength !== undefined && ticketLength > ticketLengthState) {
+            if (ticketLengthState > 0) { // Evitar toast no carregamento inicial
+                // Este toast foi desabilitado pois o novo sistema de notificações já cuida disso
+                // const newTicketsCount = ticketLength - ticketLengthState;
+                // toast.info(`${newTicketsCount} novo${newTicketsCount > 1 ? 's' : ''} ticket${newTicketsCount > 1 ? 's' : ''} recebido${newTicketsCount > 1 ? 's' : ''}!`);
+            }
+            setTicketLengthState(ticketLength);
+        }
+    }, [ticketLength, ticketLengthState]);
+
+  const handleDeclineTicket = async (ticket: Ticket) => {
+    try {
+
+        // Atualizar o ticket removendo o atendente e voltando para status "recebido"
+        const result = await updateTicket(ticket.id, {
+            status: 'recebido',
+            atendente: null
+        });
+
+        if (result.error) {
+            console.error('❌ Erro na atualização:', result.error);
+            toast.error('Erro ao remover atendente: ' + result.error);
+            return;
+        }
+
+        toast.warning('Ticket removido da sua responsabilidade e retornado para a fila');
+
+        router.refresh();
+
+    } catch (error) {
+        console.error('💥 Erro inesperado:', error);
+        toast.error('Erro inesperado ao remover atendente do ticket');
+    }
+}
+
     const handleViewTicket = async (ticket: Ticket) => {
+        // Verificar se o ticket foi atualizado por outro usuário antes de abrir
         responseHasText(ticket.id);
         setView(false)
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);
+        router.refresh();        
+        
     };
 
     const handleCloseModal = () => {
@@ -76,11 +122,32 @@ export function SupportTicketList({
         setIsSubmitting(false);
     };
 
-
     const handleSubmitResponse = async () => {
         if (!selectedTicket || !responseText.trim()) return;
+
+        // Verificar se o usuário pode responder ao ticket
+        if (!canUserRespondToTicket(selectedTicket, currentUserEmail || '')) {
+            toast.error('Você não pode responder a este ticket. Ele está sendo atendido por outro atendente.');
+            return;
+        }
+
         setIsSubmitting(true);
         try {
+            // Obter email do usuário logado
+            const userEmail = await getCurrentUserEmail();
+            if (!userEmail) {
+                toast.error('Erro: Não foi possível obter dados do usuário logado');
+                setIsSubmitting(false);
+                return;
+            }
+
+            // Verificação adicional: se o ticket tem atendente, deve ser o usuário atual
+            if (selectedTicket.atendente && selectedTicket.atendente !== userEmail) {
+                toast.error(`Este ticket está sendo atendido por: ${selectedTicket.atendente}`);
+                setIsSubmitting(false);
+                return;
+            }
+
             // Primeiro envia a resposta
             const responseResult = await enviarResposta(selectedTicket.id, {
                 conteudo: responseText,
@@ -94,10 +161,10 @@ export function SupportTicketList({
                 return;
             }
 
-            // Depois atualiza o status do ticket
+            // Depois atualiza o status do ticket com o email do usuário logado como atendente
             const updateResult = await updateTicket(selectedTicket.id, {
                 status: 'respondido',
-                atendente: selectedTicket.atendente || ''
+                atendente: userEmail
             });
 
             if (updateResult.error) {
@@ -106,26 +173,48 @@ export function SupportTicketList({
                 return;
             }
 
-            toast.success('Resposta enviada e ticket atualizado com sucesso!');
+            toast.success('Resposta enviada com sucesso!');
             handleCloseModal();
             router.refresh();
+
         } catch (error) {
             console.error('Erro inesperado:', error);
             toast.error('Erro inesperado ao processar resposta');
             setIsSubmitting(false);
         }
     }
+  
 
     const handleAnswerTicket = async (ticket: Ticket) => {
+        // Verificar se o usuário pode assumir este ticket
+        if (!canUserTakeTicket(ticket, currentUserEmail || '')) {
+            toast.error('Este ticket já está sendo atendido por outro atendente');
+            return;
+        }
+
+        // Verificar se já tem atendente e não é o usuário atual
+        if (ticket.atendente && ticket.atendente !== currentUserEmail) {
+            toast.error(`Este ticket já está sendo atendido por: ${ticket.atendente}`);
+            return;
+        }
+
         setView(true);
         setSelectedTicket(ticket);
         setResponseSubject(`Re: ${ticket.assunto}`);
         setViewTicket(true);
 
         try {
+            // Obter email do usuário logado
+            const userEmail = await getCurrentUserEmail();
+            if (!userEmail) {
+                toast.error('Erro: Não foi possível obter dados do usuário logado');
+                handleCloseModal();
+                return;
+            }
+
             const result = await updateTicket(ticket.id, {
                 status: 'em_andamento',
-                atendente: ticket.atendente || ''
+                atendente: userEmail
             });
 
             if (result.error) {
@@ -134,7 +223,7 @@ export function SupportTicketList({
                 return;
             }
 
-            toast.success('Ticket marcado como "Em Andamento"');
+            toast.success('Ticket assumido e marcado como "Em Andamento"');
             router.refresh();
         } catch (error) {
             console.error('Erro inesperado:', error);
@@ -142,14 +231,6 @@ export function SupportTicketList({
             handleCloseModal();
         }
     }
-    useEffect(() => {
-        const interval = setInterval(() => {
-            router.refresh();
-        }, 60000);
-        return () => {
-            clearInterval(interval);
-        };
-    }, [router]);
 
     async function responseHasText(id: string) {
         await getTicketRespostas(id).then((res) => {
@@ -160,12 +241,16 @@ export function SupportTicketList({
         })
     }
 
+
     return (
         <div className="space-y-4">
-            {/* Lista de Tickets */}
-            <div className="space-y-3">
+            {/* Lista de Tickets */}            <div className="space-y-3">
                 {tickets.map((ticket) => (
-                    <div key={ticket.id} className="shadow-xl border border-stone-100 rounded-lg p-4 hover:bg-gray-200 dark:hover:bg-[#0E2032] transition-colors">
+                    <div 
+                        key={ticket.id} 
+                        data-ticket-id={ticket.id}
+                        className="shadow-xl border border-stone-100 rounded-lg p-4 hover:bg-gray-200 dark:hover:bg-[#0E2032] transition-colors"
+                    >
                         <div className="flex items-start justify-between">
                             <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-2">
@@ -203,8 +288,14 @@ export function SupportTicketList({
                                 </p>
                                 {ticket.atendente && (
                                     <div className="mt-2">
-                                        <span className="text-xs text-blue-600 dark:text-blue-200">
-                                            Atendente: {ticket.atendente}
+                                        <span className={`text-xs ${ticket.atendente === currentUserEmail
+                                            ? 'text-green-600 dark:text-green-400'
+                                            : 'text-orange-600 dark:text-orange-400'
+                                            }`}>
+                                            {ticket.atendente === currentUserEmail
+                                                ? `✓ Atendente: ${ticket.atendente} (você)`
+                                                : `🔒 Atendente: ${ticket.atendente}`
+                                            }
                                         </span>
                                     </div>
                                 )}
@@ -219,11 +310,39 @@ export function SupportTicketList({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => handleAnswerTicket(ticket)}
-                                    disabled={ticket.status === 'respondido' || ticket.status === 'resolvido' || ticket.status === 'fechado'}
-                                    className='hover:bg-blue-400 dark:hover:bg-blue-500'>
+                                    disabled={
+                                        ticket.status === 'respondido' ||
+                                        ticket.status === 'resolvido' ||
+                                        ticket.status === 'fechado' ||
+                                        !canUserTakeTicket(ticket, currentUserEmail || '')
+                                    }
+                                    className='hover:bg-blue-400 dark:hover:bg-blue-500'
+                                    title={
+                                        !canUserTakeTicket(ticket, currentUserEmail || '')
+                                            ? `Ticket já sendo atendido por: ${ticket.atendente}`
+                                            : 'Responder ticket'
+                                    }>
                                     <Reply className="h-4 w-4 dark:text-white" />
                                 </Button>
-
+                                {!(ticket.status === 'respondido') &&
+                                    <Button variant="outline" size="sm"
+                                        onClick={() => handleDeclineTicket(ticket)}
+                                        disabled={
+                                            !canUserRemoveTicket(ticket, currentUserEmail || '') ||
+                                            ticket.status === 'resolvido' ||
+                                            ticket.status === 'fechado'
+                                        }
+                                        className='hover:bg-red-400 dark:hover:bg-red-500'
+                                        title={
+                                            !ticket.atendente
+                                                ? 'Ticket não possui atendente'
+                                                : ticket.atendente !== currentUserEmail
+                                                    ? `Apenas ${ticket.atendente} pode remover este ticket`
+                                                    : 'Remover ticket da sua responsabilidade'
+                                        }>
+                                        <LogOut className="h-4 w-4 dark:text-white" />
+                                    </Button>
+                                }
                             </div>
                         </div>
                     </div>
@@ -266,8 +385,14 @@ export function SupportTicketList({
                                         {selectedTicket.atendente && (
                                             <div className="flex items-center gap-2">
                                                 <User className="h-4 w-4 text-blue-500 dark:text-white" />
-                                                <span className="text-sm dark:text-white">
-                                                    Atendente: {selectedTicket.atendente}
+                                                <span className={`text-sm ${selectedTicket.atendente === currentUserEmail
+                                                    ? 'text-green-600 dark:text-green-400'
+                                                    : 'text-orange-600 dark:text-orange-400'
+                                                    }`}>
+                                                    {selectedTicket.atendente === currentUserEmail
+                                                        ? `✓ Atendente: ${selectedTicket.atendente} (você)`
+                                                        : `🔒 Atendente: ${selectedTicket.atendente}`
+                                                    }
                                                 </span>
                                             </div>
                                         )}
@@ -320,7 +445,6 @@ export function SupportTicketList({
                                                     Respondido em: {formatDate(item.enviadoEm)}
                                                 </span>
                                             </div>
-
                                         </div>
                                     ))}
                                 </div>
@@ -332,28 +456,49 @@ export function SupportTicketList({
                                 <div className="space-y-4">
                                     <h3 className="text-lg font-semibold dark:text-white">Responder Ticket</h3>
 
-                                    {/* Assunto da Resposta */}
-                                    <div>
-                                        <Label htmlFor="subject" className='dark:text-white'>Assunto da Resposta</Label>
-                                        <Input
-                                            id="subject"
-                                            value={responseSubject}
-                                            onChange={(e) => setResponseSubject(e.target.value)}
-                                            placeholder="Assunto da resposta"
-                                            className='mt-2 dark:text-white' />
-                                    </div>
+                                    {/* Aviso se o usuário não pode responder */}
+                                    {selectedTicket && !canUserRespondToTicket(selectedTicket, currentUserEmail || '') && (
+                                        <div className="p-4 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg">
+                                            <div className="flex items-center gap-2">
+                                                <div className="text-orange-600 dark:text-orange-400">🔒</div>
+                                                <div>
+                                                    <h4 className="font-medium text-orange-800 dark:text-orange-200">
+                                                        Ticket já está sendo atendido
+                                                    </h4>
+                                                    <p className="text-sm text-orange-700 dark:text-orange-300">
+                                                        Este ticket está sendo atendido por: <strong>{selectedTicket.atendente}</strong>
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>)}
 
-                                    {/* Texto da Resposta */}
-                                    <div>
-                                        <Label htmlFor="response" className="dark:text-white">Mensagem de Resposta</Label>
-                                        <Textarea
-                                            id="response"
-                                            value={responseText}
-                                            onChange={(e) => setResponseText(e.target.value)}
-                                            placeholder="Digite sua resposta aqui..."
-                                            rows={8}
-                                            className="resize-none mt-2  dark:text-white" />
-                                    </div>
+                                    {/* Campos de resposta - só mostrar se o usuário pode responder */}
+                                    {selectedTicket && canUserRespondToTicket(selectedTicket, currentUserEmail || '') && (
+                                        <>
+                                            {/* Assunto da Resposta */}
+                                            <div>
+                                                <Label htmlFor="subject" className='dark:text-white'>Assunto da Resposta</Label>
+                                                <Input
+                                                    id="subject"
+                                                    value={responseSubject}
+                                                    onChange={(e) => setResponseSubject(e.target.value)}
+                                                    placeholder="Assunto da resposta"
+                                                    className='mt-2 dark:text-white' />
+                                            </div>
+
+                                            {/* Texto da Resposta */}
+                                            <div>
+                                                <Label htmlFor="response" className="dark:text-white">Mensagem de Resposta</Label>
+                                                <Textarea
+                                                    id="response"
+                                                    value={responseText}
+                                                    onChange={(e) => setResponseText(e.target.value)}
+                                                    placeholder="Digite sua resposta aqui..."
+                                                    rows={8}
+                                                    className="resize-none mt-2  dark:text-white" />
+                                            </div>
+                                        </>
+                                    )}
 
                                     {/* Upload de Anexos */}
                                     {/* <div>
@@ -410,7 +555,7 @@ export function SupportTicketList({
                                     Cancelar
                                 </p>
                             </Button>
-                            {view && <Button
+                            {view && selectedTicket && canUserRespondToTicket(selectedTicket, currentUserEmail || '') && <Button
                                 onClick={handleSubmitResponse}
                                 disabled={isSubmitting || !responseText.trim()}
                                 className="min-w-[120px] bg-[#00B8DB]">
@@ -435,4 +580,3 @@ export function SupportTicketList({
         </div>
     );
 }
-

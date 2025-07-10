@@ -8,7 +8,7 @@ export const serverApi = (token?: string) => {
   // Verifica se o token foi passado, caso contrário tenta obter do cookie
   const api = axios.create({
     baseURL: `${baseURL}/api`,
-    timeout: 30000,
+    timeout: 120000, // Aumentado para 120 segundos
     headers: {
       'Content-Type': 'application/json',
       'Authorization': token ? `Bearer ${token}` : ''
