@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 
 /* Teste para verificar se as classes dark estão funcionando */
+@custom-variant dark (&:is(.dark *));
 
 /* Estilo para barra de rolagem personalizada - tema escuro */
 .dark .custom-scrollbar::-webkit-scrollbar {

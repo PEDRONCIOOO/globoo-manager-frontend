@@ -3,7 +3,6 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import ProtectedLayout from '@/components/auth/providers'
 import { Toaster } from '@/components/ui/sonner'
-import { ThemeProvider } from 'next-themes'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -20,7 +19,6 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning={true}>
       <body className={inter.className}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <ProtectedLayout>
             {children}
           </ProtectedLayout>
@@ -30,7 +28,6 @@ export default function RootLayout({
             richColors={true}
             closeButton={false}
           />
-        </ThemeProvider>
       </body>
     </html>
   )

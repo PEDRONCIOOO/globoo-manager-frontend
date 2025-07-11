@@ -20,7 +20,7 @@ export default async function SupportPage({
 
   // CORREÇÃO: Não aplicar filtro de data por padrão - mostrar todos os tickets
   // Deixar que o usuário escolha o período se necessário
-
+  
   // Agora use params em vez de searchParams
   const filters = {
     status: params.status as string,
