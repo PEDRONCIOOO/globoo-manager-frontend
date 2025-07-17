@@ -44,12 +44,20 @@ export async function getTimeSheets(filters?: TimeSheetFilters): Promise<TimeShe
     if (!token) {
       console.error('Token de autenticação não encontrado');
       return [];
-    }
-
-    // Gera uma chave única para o cache baseada nos filtros
+    }    // Gera uma chave única para o cache baseada nos filtros
     const cacheKey = `all-timesheets-${JSON.stringify(filters || {})}`;
-    const cached = timeSheetCache.get<TimeSheet[]>(cacheKey);
-    if (cached) return cached;
+    
+    // OTIMIZAÇÃO: Cache específico para dados de hoje
+    const today = new Date().toISOString().split('T')[0];
+    const isToday = filters?.startDate === today && filters?.endDate === today;
+    
+    if (isToday) {
+      const cachedToday = timeSheetCache.getTodayTimeSheets() as TimeSheet[] | null;
+      if (cachedToday) return cachedToday;
+    } else {
+      const cached = timeSheetCache.get<TimeSheet[]>(cacheKey);
+      if (cached) return cached;
+    }
 
     // Construir parâmetros de consulta
     const queryParams = new URLSearchParams();
@@ -76,10 +84,15 @@ export async function getTimeSheets(filters?: TimeSheetFilters): Promise<TimeShe
 
     // Extrai os dados de TimeSheet da resposta
     const timeSheets = extractTimeSheetData(response.data);
-    
-    // Verifica se a resposta contém um array de registros
+      // Verifica se a resposta contém um array de registros
     if (Array.isArray(timeSheets)) {
-      timeSheetCache.set(cacheKey, timeSheets);
+      // OTIMIZAÇÃO: Cache específico para dados de hoje
+      if (isToday) {
+        timeSheetCache.setTodayTimeSheets(timeSheets);
+      } else {
+        timeSheetCache.set(cacheKey, timeSheets);
+      }
+      
       // Se for busca por worker, salva também no cache específico
       if (filters?.workerId) {
         timeSheetCache.setWorkerTimeSheets(filters.workerId, timeSheets);
@@ -172,15 +185,14 @@ export async function handleCreateTimeSheet(timeSheetData: CreateTimeSheetDTO): 
     // Faz a requisição POST para criar o registro de ponto
     const response = await api.post<TimeSheetResponse>('/timeSheets', timeSheetData, {
       headers: getAuthHeaders(token)
-    });
-
-    // Extrai os dados de TimeSheet da resposta
+    });    // Extrai os dados de TimeSheet da resposta
     if (response.data && response.data.success) {
       const newTimeSheet = extractTimeSheetData(response.data);
       
       // Invalida cache relacionado ao worker e geral
       timeSheetCache.invalidateWorker(timeSheetData.workerId);
       timeSheetCache.invalidate('all-timesheets');
+      
       if (newTimeSheet && !Array.isArray(newTimeSheet)) {
         timeSheetCache.set(`timesheet-${(newTimeSheet as TimeSheet).id}`, newTimeSheet);
         return { 

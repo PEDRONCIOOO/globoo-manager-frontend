@@ -1,9 +1,11 @@
-import { Suspense } from 'react';
+import { Suspense, lazy } from 'react';
 import { getActiveWorkers } from '@/servers/worker/worker.actions';
 import { getTimeSheets } from '@/servers/timeSheet/timeSheet.actions';
 import { formatDateForAPI } from '@/utils/date/date';
-import TimeSheetPageClient from '../../../components/pages/timeSheet/TimeSheetPageClient';
 import { TimeSheet } from '@/types/timeSheet/timeSheet.type';
+
+// OTIMIZAÇÃO: Lazy loading do componente client
+const TimeSheetPageClient = lazy(() => import('../../../components/pages/timeSheet/TimeSheetPageClient'));
 
 // Skeleton component para loading
 function TimeSheetSkeleton() {
@@ -57,52 +59,33 @@ export default async function TimeSheetPage() {
   try {
     // Buscar funcionários ativos
     const workers = await getActiveWorkers();
-    
-    // Preparar dados dos timeSheets
+      // Preparar dados dos timeSheets - OTIMIZADO para apenas hoje
     const today = new Date();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(today.getDate() - 30);
+    const todayFormatted = formatDateForAPI(today);
     
     // Usando tipo específico em vez de any[]
     const workerTimeSheets: Record<string, TimeSheet[]> = {};
     
-    // Buscar timeSheets para cada worker em paralelo para melhor performance
-    const timeSheetPromises = workers.map(async (worker) => {
-      if (!worker.id) return { workerId: worker.id, timeSheets: [] as TimeSheet[] };
-      
-      // Verificar se o worker tem ID válido
-      try {
-        const timeSheets = await getTimeSheets({
-          workerId: worker.id,
-          startDate: formatDateForAPI(thirtyDaysAgo),
-          endDate: formatDateForAPI(today),
-        });
-        
-        // Verificar se timeSheets é um array e ordenar por data
-        if (timeSheets && timeSheets.length > 0) {
-          timeSheets.sort((a, b) => {
-            const dateA = new Date(a.date || a.createdAt || '');
-            const dateB = new Date(b.date || b.createdAt || '');
-            return dateB.getTime() - dateA.getTime();
-          });
-          return { workerId: worker.id, timeSheets: timeSheets as TimeSheet[] };
-        }
-        
-        // Se não houver timeSheets, retornar array vazio
-        return { workerId: worker.id, timeSheets: [] as TimeSheet[] };
-      } catch (error) {
-        console.error(`Erro ao buscar dados para o funcionário ${worker.id}:`, error);
-        return { workerId: worker.id, timeSheets: [] as TimeSheet[] };
-      }
+    // OTIMIZAÇÃO 1: Buscar todos os timeSheets de hoje em uma única query
+    const todaysTimeSheets = await getTimeSheets({
+      startDate: todayFormatted,
+      endDate: todayFormatted,
     });
     
-    // Aguardar todas as promessas
-    const timeSheetResults = await Promise.all(timeSheetPromises);
+    // OTIMIZAÇÃO 2: Organizar dados por worker de forma eficiente
+    const timeSheetsByWorker = todaysTimeSheets.reduce((acc, timeSheet) => {
+      const workerId = timeSheet.workerId;
+      if (!acc[workerId]) {
+        acc[workerId] = [];
+      }
+      acc[workerId].push(timeSheet);
+      return acc;
+    }, {} as Record<string, TimeSheet[]>);
     
-    // Organizar dados
-    timeSheetResults.forEach(({ workerId, timeSheets }) => {
-      if (workerId) {
-        workerTimeSheets[workerId] = timeSheets;
+    // OTIMIZAÇÃO 3: Apenas workers que têm timeSheets hoje ou que precisam aparecer
+    workers.forEach(worker => {
+      if (worker.id) {
+        workerTimeSheets[worker.id] = timeSheetsByWorker[worker.id] || [];
       }
     });
 

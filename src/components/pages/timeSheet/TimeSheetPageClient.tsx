@@ -257,13 +257,8 @@ export default function TimeSheetPageClient({
               entryTime: entryTimeISO,
               isAbsent: false
             };
-            
-            // Atualizar o estado
-            updateTimeSheetInState(workerId, completeTimeSheet, todayTimeSheet ? 'update' : 'create');
-            
-            // Adicione esta linha para forçar a atualização imediata dos dados
-            // Isso garante que os botões serão atualizados corretamente
-            setTimeout(() => fetchData(), 100);
+                // Atualizar o estado
+          updateTimeSheetInState(workerId, completeTimeSheet, todayTimeSheet ? 'update' : 'create');
           }
           
           // Exibe mensagem de sucesso
@@ -303,14 +298,31 @@ export default function TimeSheetPageClient({
       if (response.error) {
         throw new Error(response.error);
       }
-      
-      // Atualiza a folha de ponto no estado
+        // Atualiza a folha de ponto no estado
       if (response.timeSheet) {
         updateTimeSheetInState(workerId, {
           ...response.timeSheet,
           entryTime: entryTimeISO,  
           isAbsent: false           
         }, 'create');
+          // Invalidar cache para garantir dados atualizados
+        // Forçar re-fetch apenas do worker específico para evitar race conditions
+        const today = new Date();
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(today.getDate() - 30);
+        
+        const updatedWorkerSheets = await getTimeSheets({
+          workerId: workerId,
+          startDate: formatDateForAPI(thirtyDaysAgo),
+          endDate: formatDateForAPI(today),
+        });
+        
+        if (updatedWorkerSheets) {
+          setWorkerTimeSheets(prev => ({
+            ...prev,
+            [workerId]: updatedWorkerSheets
+          }));
+        }
       }
       
       // Exibe mensagem de sucesso
@@ -323,7 +335,7 @@ export default function TimeSheetPageClient({
     } finally {
       setIsSubmitting(false);
     }
-  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState, fetchData]);
+  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState]);
 
   // Função para registrar saída
   const handleCheckOut = useCallback(async (workerId: string): Promise<void> => {

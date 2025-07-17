@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner, SupportStats } from '@/app/pages/support/helper';
@@ -30,7 +30,6 @@ interface SupportPageProps {
 
 
 
-
 export default function SupportPageComponent({ ticketsData, estatisticasDiarias }: SupportPageProps) {
    // incluir o tab (novamente) e separar os email para listar de forma simples
    const [activeTab, setActiveTab] = useState<'tickets' | 'response'>('tickets');
@@ -43,32 +42,6 @@ export default function SupportPageComponent({ ticketsData, estatisticasDiarias 
       pollingInterval: 60000, // 60 segundos - mais saudável para o backend
       enabled: true
    });
-
-   useEffect(() => {
-       // Verificar o tema inicial
-       const savedTheme = localStorage.getItem('theme');
-       const isDark = savedTheme === 'dark' ||
-         (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-   
-       if (isDark) {
-         document.documentElement.classList.add('dark');
-       } else {
-         document.documentElement.classList.remove('dark');
-       }
-   
-       // Listener para mudanças de tema
-       const handleThemeChange = (e: CustomEvent) => {
-         const newTheme = e.detail?.theme || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-         if (newTheme === 'dark') {
-           document.documentElement.classList.add('dark');
-         } else {
-           document.documentElement.classList.remove('dark');
-         }
-       };
-   
-       window.addEventListener('themeToggled', handleThemeChange as EventListener);
-       return () => window.removeEventListener('themeToggled', handleThemeChange as EventListener);
-     }, []);
 
    // Usar tickets atualizados em tempo real
    const currentTickets = liveTickets.length > 0 ? liveTickets : (ticketsData?.tickets || []);

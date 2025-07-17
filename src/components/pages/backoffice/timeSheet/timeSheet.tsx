@@ -281,8 +281,7 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
                 motivo: timeSheetForm.isAbsent ? timeSheetForm.motivo : null,
                 notes: timeSheetForm.notes
             };            
-            
-            // Chamar a função para criar o registro
+              // Chamar a função para criar o registro
             const result = await handleCreateTimeSheet(createData);
             
             // Verifica se o resultado é um objeto com sucesso
@@ -291,7 +290,7 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
                 resetForm();
                 setIsDialogOpen(false);
                 
-                // Recarregar os registros filtrados se houver filtro ativo
+                // Recarregar os registros filtrados se houver filtro ativo para buscar o novo registro
                 if (isFiltered) {
                     await loadFilteredTimeSheets();
                 }
@@ -372,8 +371,7 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
                 motivo: timeSheetForm.isAbsent ? timeSheetForm.motivo : null,
                 notes: timeSheetForm.notes
             };
-            
-            // Chamar a função para atualizar o registro
+              // Chamar a função para atualizar o registro
             const result = await handleUpdateTimeSheet(editingTimeSheet.id, updateData);
             
             // Verifica se o resultado é um objeto com sucesso
@@ -383,7 +381,7 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
                 setEditingTimeSheet(null);
                 setIsDialogOpen(false);
                 
-                // Recarregar os registros filtrados se houver filtro ativo
+                // Recarregar os registros filtrados se houver filtro ativo para obter os dados atualizados
                 if (isFiltered) {
                     await loadFilteredTimeSheets();
                 }
@@ -430,9 +428,7 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
             notes: timeSheet.notes
         });
         setIsDialogOpen(true);
-    };
-
-    // Excluir registro
+    };    // Excluir registro
     const handleDeleteRecord = async (timeSheetId: string) => {
         if (!confirm('Tem certeza que deseja excluir este registro?')) return;
 
@@ -445,7 +441,12 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
             if (result.success) {
                 toast.success('Registro excluído com sucesso!');
                 
-                // Recarregar os registros filtrados se houver filtro ativo
+                // Remove o item da lista local imediatamente para atualização instantânea
+                setTimeSheets(prevTimeSheets => 
+                    prevTimeSheets.filter(timeSheet => timeSheet.id !== timeSheetId)
+                );
+                
+                // Recarregar os registros filtrados se houver filtro ativo para garantir sincronização
                 if (isFiltered) {
                     await loadFilteredTimeSheets();
                 }
