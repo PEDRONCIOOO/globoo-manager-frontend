@@ -29,7 +29,8 @@ const ALL_PERMISSIONS = {
   invoices: ["invoices:read", "invoices:write", "invoices:delete"],
   visitors: ["visitors:read", "visitors:write", "visitors:delete"],
   providers: ["providers:read", "providers:write", "providers:delete"],
-  tasks: ["tasks:read", "tasks:write", "tasks:delete"]
+  tasks: ["tasks:read", "tasks:write", "tasks:delete"],
+  agenda: ["agenda:read", "agenda:write", "agenda:delete"]
 };
 
 // Extrair constantes de animação para reduzir redundância
@@ -331,6 +332,12 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
       label: 'Tarefas',
       icon: <GrDocumentVerified size={21} />,
       href: '/pages/task'
+    },
+    {
+      key: 'agenda',
+      label: 'Agenda',
+      icon: <HiDocumentText size={21} />,
+      href: '/pages/agenda'
     }
   ], []);
 

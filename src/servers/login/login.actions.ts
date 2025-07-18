@@ -8,10 +8,13 @@ import { handleApiError } from '@/lib/errorHandler/errorHandler';
 // Interface para a resposta de login
 interface LoginResponse {
   token: string;
-  id: string;
-  name: string;
-  email: string;
-  role: string;
+  refreshToken: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
 }
 export async function handleLogin(formdata: FormData) {
   const email = formdata.get("email") as string;
@@ -34,32 +37,41 @@ export async function handleLogin(formdata: FormData) {
     const response = await api.post<LoginResponse>('/auth', {
       email,
       password        
-    });
-
-    if (!response.data.token) {      
-      return { error: "Token não recebido do servidor" };
+    });    if (!response.data.token || !response.data.refreshToken) {      
+      return { error: "Tokens não recebidos do servidor" };
     }
 
     // Configurações de cookie mais seguras
-    const expressTime = 60 * 60 * 24 * 1000; // 1 dia
+    const accessTokenTime = 60 * 15; // 15 minutos em segundos
+    const refreshTokenTime = 60 * 60 * 24 * 7; // 7 dias em segundos
     const cookieStorage = await cookies();
 
+    // Token de acesso (15 minutos)
     cookieStorage.set("session", response.data.token, {
-      maxAge: expressTime,
+      maxAge: accessTokenTime,
       path: '/',
       httpOnly: false,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax'
     });
 
-    // Armazenar dados do usuário se necessário
+    // Refresh token (7 dias)
+    cookieStorage.set("refreshToken", response.data.refreshToken, {
+      maxAge: refreshTokenTime,
+      path: '/',
+      httpOnly: false,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax'
+    });
+
+    // Armazenar dados do usuário (7 dias)
     cookieStorage.set("user", JSON.stringify({
-      id: response.data.id,
-      name: response.data.name,
-      email: response.data.email,
-      role: response.data.role
+      id: response.data.user.id,
+      name: response.data.user.name,
+      email: response.data.user.email,
+      role: response.data.user.role
     }), {
-      maxAge: expressTime,
+      maxAge: refreshTokenTime,
       path: '/',
       httpOnly: false,
       secure: process.env.NODE_ENV === 'production',
@@ -77,6 +89,7 @@ export async function handleLogout() {
   try {
     const cookieStorage = await cookies();
     cookieStorage.delete('session');
+    cookieStorage.delete('refreshToken');
     cookieStorage.delete('user');
     
     redirect('/auth/login');

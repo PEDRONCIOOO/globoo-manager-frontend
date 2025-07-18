@@ -125,6 +125,7 @@ export default function BackofficeIndex() {
     { id: 'providers:read', name: 'Visualizar Prestadores' },
     { id: 'tasks:read', name: 'Visualizar Lista de Tarefas' },
     { id: 'support:read', name: 'Visualizar Chamados de Suporte' },
+    { id: 'agenda:read', name: 'Visualizar Agenda' },
   ];
 
   // Animation variants
