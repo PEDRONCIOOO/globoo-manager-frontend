@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Search } from "lucide-react";
+import { toast } from "sonner";
 import { Worker } from "@/types/worker/worker.type";
 import { TimeSheet } from "@/types/timeSheet/timeSheet.type";
 import { getActiveWorkers } from "@/servers/worker/worker.actions";
@@ -13,7 +14,6 @@ import {
 } from "@/servers/timeSheet/timeSheet.actions";
 
 // Importar componentes separados
-import { Alert } from "@/components/ui/alert";
 import { WorkerRow } from "@/components/pages/timeSheet/WorkerRow";
 import { LogHistoryModal } from "@/components/pages/timeSheet/LogHistoryModal";
 import { AbsenceReasonModal } from "@/components/pages/timeSheet/AbsenceReasonModal";
@@ -58,16 +58,10 @@ export default function TimeSheetPageClient({
   const [workers, setWorkers] = useState<Worker[]>(initialWorkers);
   const [workerTimeSheets, setWorkerTimeSheets] = useState<Record<string, TimeSheet[]>>(
     initialWorkerTimeSheets
-  );
-
-  // Estados de loading e submissão
+  );  // Estados de loading e submissão
   const [loading, setLoading] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
-  // Estados para mensagens
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
+  const [loadingWorkerId, setLoadingWorkerId] = useState<string | null>(null);
   // Estados para busca e modais
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
@@ -78,12 +72,6 @@ export default function TimeSheetPageClient({
     name: string 
   } | null>(null);
    
-
-  // Funções utilitárias gerais
-  const clearMessages = useCallback(() => {
-    setError(null);
-    setSuccessMessage(null);
-  }, []);
 
   // Função para atualizar a folha de ponto no estado
   const updateTimeSheetInState = useCallback((
@@ -184,30 +172,26 @@ export default function TimeSheetPageClient({
           console.error(`Erro ao buscar dados para o funcionário ${worker.id}:`, workerError);
           timeSheetsByWorker[worker.id] = [];
         }
-      }
-      
-      // Atualiza o estado com os dados obtidos
+      }        // Atualiza o estado com os dados obtidos
       setWorkerTimeSheets(timeSheetsByWorker);
-      setError(null);
-    } catch (err) {
+    } catch (error) {
       // Loga o erro e atualiza o estado de erro
-      console.error('Erro ao buscar dados:', err);
-      setError('Erro ao carregar dados. Por favor, tente novamente.');
+      console.error('Erro ao buscar dados:', error);
+      toast.error('Erro ao carregar dados. Por favor, tente novamente.');
       setWorkers([]);
       setWorkerTimeSheets({});
     } finally {
       setLoading(false);
     }
   }, []);
-
   // Handlers das ações
   const handleCheckIn = useCallback(async (workerId: string): Promise<void> => {
-    if (isSubmitting) return;
+    if (isSubmitting || loadingWorkerId) return;
 
     // Verifica se o ID do trabalhador é válido
     try {
       setIsSubmitting(true);
-      clearMessages();
+      setLoadingWorkerId(workerId);
       
       // Verifica se o trabalhador existe
       const today = new Date();
@@ -260,12 +244,11 @@ export default function TimeSheetPageClient({
                 // Atualizar o estado
           updateTimeSheetInState(workerId, completeTimeSheet, todayTimeSheet ? 'update' : 'create');
           }
-          
-          // Exibe mensagem de sucesso
-          setSuccessMessage("Entrada atrasada registrada com sucesso!");
+            // Exibe mensagem de sucesso
+          toast.success("Entrada atrasada registrada com sucesso!");
           return;
         } else if (todayTimeSheet.entryTime) {
-          setError("Este funcionário já registrou entrada hoje.");
+          toast.error("Este funcionário já registrou entrada hoje.");
           return;
         }
       }      
@@ -299,52 +282,31 @@ export default function TimeSheetPageClient({
         throw new Error(response.error);
       }
         // Atualiza a folha de ponto no estado
-      if (response.timeSheet) {
-        updateTimeSheetInState(workerId, {
+      if (response.timeSheet) {        updateTimeSheetInState(workerId, {
           ...response.timeSheet,
           entryTime: entryTimeISO,  
           isAbsent: false           
         }, 'create');
-          // Invalidar cache para garantir dados atualizados
-        // Forçar re-fetch apenas do worker específico para evitar race conditions
-        const today = new Date();
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(today.getDate() - 30);
-        
-        const updatedWorkerSheets = await getTimeSheets({
-          workerId: workerId,
-          startDate: formatDateForAPI(thirtyDaysAgo),
-          endDate: formatDateForAPI(today),
-        });
-        
-        if (updatedWorkerSheets) {
-          setWorkerTimeSheets(prev => ({
-            ...prev,
-            [workerId]: updatedWorkerSheets
-          }));
-        }
-      }
-      
-      // Exibe mensagem de sucesso
-      setSuccessMessage("Entrada registrada com sucesso!");
+      }        // Exibe mensagem de sucesso
+      toast.success("Entrada registrada com sucesso!");
       
       // Adicione esta linha para forçar a atualização imediata dos dados
     } catch (error) {
       console.error("Erro ao registrar entrada:", error);
-      setError("Não foi possível registrar a entrada.");
+      toast.error("Não foi possível registrar a entrada.");
     } finally {
       setIsSubmitting(false);
+      setLoadingWorkerId(null);
     }
-  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState]);
-
+  }, [workerTimeSheets, isSubmitting, loadingWorkerId, updateTimeSheetInState]);
   // Função para registrar saída
   const handleCheckOut = useCallback(async (workerId: string): Promise<void> => {
-    if (isSubmitting) return;
+    if (isSubmitting || loadingWorkerId) return;
 
     // Verifica se o ID do trabalhador é válido
     try {
       setIsSubmitting(true);
-      clearMessages();
+      setLoadingWorkerId(workerId);
       
       // Verifica se o trabalhador existe
       const today = new Date();
@@ -354,22 +316,21 @@ export default function TimeSheetPageClient({
       const todayTimeSheet = workerSheets.find(sheet => 
         isSameDay(today, sheet.entryTime || sheet.date || sheet.createdAt)
       );
-      
-      // Se não existe registro de entrada para hoje, exibe mensagem de erro
+        // Se não existe registro de entrada para hoje, exibe mensagem de erro
       if (!todayTimeSheet) {
-        setError("Este funcionário não possui registro de entrada para hoje.");
+        toast.error("Este funcionário não possui registro de entrada para hoje.");
         return;
       }
       
       // Se não existe registro de entrada ou já registrou saída, exibe mensagem de erro
       if (!todayTimeSheet.entryTime) {
-        setError("Este funcionário precisa registrar entrada antes de registrar saída.");
+        toast.error("Este funcionário precisa registrar entrada antes de registrar saída.");
         return;
       }
       
       // Se já existe registro de saída para hoje, exibe mensagem de erro
       if (todayTimeSheet.leaveTime) {
-        setError("Este funcionário já registrou saída hoje.");
+        toast.error("Este funcionário já registrou saída hoje.");
         return;
       }
       
@@ -417,23 +378,21 @@ export default function TimeSheetPageClient({
         
        // Loga o registro de saída completo
         updateTimeSheetInState(workerId, completeTimeSheet, 'update');
-      }
-      
-      // Exibe mensagem de sucesso
-      setSuccessMessage("Saída registrada com sucesso!");
+      }        // Exibe mensagem de sucesso
+      toast.success("Saída registrada com sucesso!");
       
     } catch (error) {
       // Loga o erro e atualiza o estado de erro
       console.error("Erro ao registrar saída:", error);
-      setError("Não foi possível registrar a saída.");
+      toast.error("Não foi possível registrar a saída.");
     } finally {
       setIsSubmitting(false);
+      setLoadingWorkerId(null);
     }
-  }, [workerTimeSheets, clearMessages, isSubmitting, updateTimeSheetInState]);
-
+  }, [workerTimeSheets, isSubmitting, loadingWorkerId, updateTimeSheetInState]);
   // Função para registrar falta
   const handleFaltou = useCallback((workerId: string, workerName: string): void => {
-    if (isSubmitting) return;
+    if (isSubmitting || loadingWorkerId) return;
 
     // Verifica se o ID do trabalhador é válido
     const today = new Date();
@@ -444,26 +403,22 @@ export default function TimeSheetPageClient({
     const hasAnyTodayRecord = workerSheets.some(sheet => 
       isSameDay(today, sheet.date || sheet.entryTime || sheet.createdAt)
     );
-    
-    // Verifica se já existe registro de ponto para hoje
+      // Verifica se já existe registro de ponto para hoje
     if (hasAnyTodayRecord) {
-      setError("Já existe um registro de ponto para este funcionário hoje.");
+      toast.error("Já existe um registro de ponto para este funcionário hoje.");
       return;
-    }
-
-    // Se não existe registro de ponto para hoje, abre o modal de ausência
+    }// Se não existe registro de ponto para hoje, abre o modal de ausência
     setSelectedWorkerForAbsence({ id: workerId, name: workerName });
     setIsAbsenceModalOpen(true);
-  }, [workerTimeSheets, isSubmitting]);
-
+  }, [workerTimeSheets, isSubmitting, loadingWorkerId]);
   // Função para confirmar a ausência
   const handleConfirmAbsence = useCallback(async (reason: string): Promise<void> => {
-    if (!selectedWorkerForAbsence || isSubmitting) return;
+    if (!selectedWorkerForAbsence || isSubmitting || loadingWorkerId) return;
 
     // Verifica se o motivo da falta é válido
     try {
       setIsSubmitting(true);
-      clearMessages();      
+      setLoadingWorkerId(selectedWorkerForAbsence.id);
       
       // Verifica se o motivo da falta foi fornecido
       const today = new Date();
@@ -500,20 +455,19 @@ export default function TimeSheetPageClient({
         // Loga o registro de ausência completo
         updateTimeSheetInState(selectedWorkerForAbsence.id, completeTimeSheet, 'create');
       }
-      
-      // Exibe mensagem de sucesso
-      setSuccessMessage(`Falta registrada com sucesso para ${selectedWorkerForAbsence.name}!`);
+        // Exibe mensagem de sucesso      toast.success(`Falta registrada com sucesso para ${selectedWorkerForAbsence.name}!`);
       setIsAbsenceModalOpen(false);
       setSelectedWorkerForAbsence(null);
       
     } catch (error) {
       // Loga o erro e atualiza o estado de erro
       console.error("Erro ao registrar falta:", error);
-      setError("Não foi possível registrar a falta.");
+      toast.error("Não foi possível registrar a falta.");
     } finally {
       setIsSubmitting(false);
+      setLoadingWorkerId(null);
     }
-  }, [isSubmitting, clearMessages, updateTimeSheetInState, selectedWorkerForAbsence]);
+  }, [isSubmitting, loadingWorkerId, updateTimeSheetInState, selectedWorkerForAbsence]);
 
   // Função para abrir o modal de logs ao clicar no nome do trabalhador
   const handleNameClick = useCallback((worker: Worker): void => {
@@ -543,14 +497,23 @@ export default function TimeSheetPageClient({
       worker.position.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (worker.department?.toLowerCase() || "").includes(searchTerm.toLowerCase())
     );
-  }, [sortedWorkers, searchTerm]);
-
-  
-
-  // Effects
+  }, [sortedWorkers, searchTerm]);  // Effects
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Remove dependência para evitar loop infinito
+  
+  // Auto-refresh a cada 30 segundos para manter dados atualizados
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!isSubmitting && !loading) {
+        fetchData();
+      }
+    }, 30000); // 30 segundos
+
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSubmitting, loading]);
   
   // Efeito para aplicar o tema inicial e lidar com mudanças de tema
   useEffect(() => {
@@ -578,59 +541,22 @@ export default function TimeSheetPageClient({
     // Adiciona o listener para mudanças de tema
     window.addEventListener('themeToggled', handleThemeChange as EventListener);
     return () => window.removeEventListener('themeToggled', handleThemeChange as EventListener);
-  }, []);
-
-  // Renderiza o componente
+  }, []);  // Renderiza o componente
   return (
     <motion.div
       className="p-6 min-h-screen bg-stone-50 dark:bg-gray-950"
       initial="hidden"
       animate="visible"
       variants={containerVariants}
-    >
-      {/* Page header */}
+    >      {/* Page header */}
       <motion.div variants={itemVariants} className="mb-6">
-        <h1 className="text-3xl font-bold text-stone-800 dark:text-white">Controle de Ponto</h1>
-        <p className="text-stone-500 dark:text-gray-400 mt-1">
-          Gerencie as entradas, saídas e faltas dos funcionários.
-        </p>
-      </motion.div>
-
-      {/* Mensagens de sucesso/erro */}
-      <AnimatePresence>
-        {successMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="mb-4"
-          >
-            <Alert
-              variant="success"
-              message={successMessage}
-              onClose={() => setSuccessMessage(null)}
-            />
-          </motion.div>
-        )}
-
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="mb-4"
-          >
-            <Alert
-              variant="error"
-              message={error}
-              onClose={() => setError(null)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
+        <div>
+          <h1 className="text-3xl font-bold text-stone-800 dark:text-white">Controle de Ponto</h1>
+          <p className="text-stone-500 dark:text-gray-400 mt-1">
+            Gerencie as entradas, saídas e faltas dos funcionários.
+          </p>
+        </div>
+      </motion.div>      
       {/* Modal de registro de ponto */}
       <motion.div
         variants={itemVariants}
@@ -709,9 +635,7 @@ export default function TimeSheetPageClient({
                       : "Nenhum funcionário encontrado."}
                   </td>
                 </tr>
-              ) : (
-
-                // Mapeia os trabalhadores filtrados e renderiza as linhas
+              ) : (                // Mapeia os trabalhadores filtrados e renderiza as linhas
                 filteredWorkers.map((worker) => (
                   <WorkerRow
                     key={worker.id}
@@ -721,6 +645,8 @@ export default function TimeSheetPageClient({
                     onCheckOut={handleCheckOut}
                     onFaltou={handleFaltou}
                     onNameClick={handleNameClick}
+                    isSubmitting={isSubmitting}
+                    loadingWorkerId={loadingWorkerId}
                   />
                 ))
               )}

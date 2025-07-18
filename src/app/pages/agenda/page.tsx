@@ -122,34 +122,40 @@ export default function AgendaPage() {
   // Estados principais
   const [events, setEvents] = useState<AgendaEvent[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');const [searchTerm, setSearchTerm] = useState('');
+  const [error, setError] = useState(''); const [searchTerm, setSearchTerm] = useState('');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'week' | 'day' | 'list'>('month');
-  
+
   // Estados do modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view'>('create');
   const [selectedEvent, setSelectedEvent] = useState<AgendaEvent | null>(null);
-  
   // Estados do formulário
   const [formData, setFormData] = useState<EventFormData>({
     title: '',
     description: '',
-    date: new Date().toISOString().split('T')[0],
+    date: (() => {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = String(today.getMonth() + 1).padStart(2, '0');
+      const day = String(today.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    })(),
     startTime: '09:00',
     endTime: '10:00',
     type: 'meeting',
     priority: 'medium',
     location: '',
     participants: []
-  });
-  const [formErrors, setFormErrors] = useState<Partial<EventFormData>>({});  // Filtros
-  const [filters, setFilters] = useState({
+  });  const [formErrors, setFormErrors] = useState<Partial<EventFormData>>({});  
+  
+  // Filtros - usando useMemo para evitar recriação desnecessária
+  const filters = useMemo(() => ({
     type: 'all',
     priority: 'all',
     status: 'all'
-  });
+  }), []);
 
   // Funções para localStorage
   const saveEventsToStorage = useCallback((eventsToSave: AgendaEvent[]) => {
@@ -159,48 +165,14 @@ export default function AgendaPage() {
       console.error('Erro ao salvar eventos no localStorage:', error);
     }
   }, []);
-
   const loadEventsFromStorage = useCallback((): AgendaEvent[] => {
     try {
       const stored = localStorage.getItem('agenda-events');
       if (stored) {
         return JSON.parse(stored);
       }
-      // Retorna dados mock se não houver dados salvos
-      return [
-        {
-          id: '1',
-          title: 'Reunião de Equipe',
-          description: 'Reunião semanal da equipe de desenvolvimento',
-          date: '2025-07-20',
-          startTime: '09:00',
-          endTime: '10:00',
-          type: 'meeting',
-          priority: 'high',
-          participants: ['João Silva', 'Maria Santos'],
-          location: 'Sala de Reuniões 1',
-          status: 'scheduled',
-          createdBy: 'Admin',
-          createdAt: '2025-07-18T10:00:00Z',
-          updatedAt: '2025-07-18T10:00:00Z'
-        },
-        {
-          id: '2',
-          title: 'Entrevista de Emprego',
-          description: 'Entrevista com candidato para vaga de desenvolvedor',
-          date: '2025-07-21',
-          startTime: '14:00',
-          endTime: '15:30',
-          type: 'appointment',
-          priority: 'medium',
-          participants: ['HR Team'],
-          location: 'Sala de Entrevistas',
-          status: 'scheduled',
-          createdBy: 'RH',
-          createdAt: '2025-07-19T08:00:00Z',
-          updatedAt: '2025-07-19T08:00:00Z'
-        }
-      ];
+      // Retorna array vazio se não houver dados salvos
+      return [];
     } catch (error) {
       console.error('Erro ao carregar eventos do localStorage:', error);
       return [];
@@ -225,7 +197,7 @@ export default function AgendaPage() {
     const savedTheme = localStorage.getItem('theme');
     const isDark = savedTheme === 'dark' ||
       (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    
+
     if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
@@ -253,37 +225,39 @@ export default function AgendaPage() {
   // Função para filtrar eventos
   const filteredEvents = useMemo(() => {
     return events.filter(event => {
-      const matchesSearch = !searchTerm || 
+      const matchesSearch = !searchTerm ||
         event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         event.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         event.location?.toLowerCase().includes(searchTerm.toLowerCase());
-      
+
       const matchesType = filters.type === 'all' || event.type === filters.type;
       const matchesPriority = filters.priority === 'all' || event.priority === filters.priority;
       const matchesStatus = filters.status === 'all' || event.status === filters.status;
-      
+
       return matchesSearch && matchesType && matchesPriority && matchesStatus;
     });
-  }, [events, searchTerm, filters]);
-  // Função para gerar calendário do mês
+  }, [events, searchTerm, filters]);  // Função para gerar calendário do mês
   const generateCalendar = useCallback((date: Date): CalendarDay[] => {
     const year = date.getFullYear();
     const month = date.getMonth();
     const firstDay = new Date(year, month, 1);
     const startDate = new Date(firstDay);
     startDate.setDate(startDate.getDate() - firstDay.getDay());
-    
+
     const calendar: CalendarDay[] = [];
     const today = new Date();
-    
+
     for (let i = 0; i < 42; i++) {
       const currentDay = new Date(startDate);
       currentDay.setDate(startDate.getDate() + i);
-      
-      const dayEvents = filteredEvents.filter(event => 
-        event.date === currentDay.toISOString().split('T')[0]
+
+      // Formatar data local sem conversão UTC
+      const currentDayStr = `${currentDay.getFullYear()}-${String(currentDay.getMonth() + 1).padStart(2, '0')}-${String(currentDay.getDate()).padStart(2, '0')}`;
+
+      const dayEvents = filteredEvents.filter(event =>
+        event.date === currentDayStr
       );
-      
+
       calendar.push({
         date: currentDay,
         isCurrentMonth: currentDay.getMonth() === month,
@@ -291,34 +265,34 @@ export default function AgendaPage() {
         events: dayEvents
       });
     }
-    
+
     return calendar;
   }, [filteredEvents]);
 
   // Função para validar formulário
   const validateForm = (): boolean => {
     const errors: Partial<EventFormData> = {};
-    
+
     if (!formData.title.trim()) {
       errors.title = 'Título é obrigatório';
     }
-    
+
     if (!formData.date) {
       errors.date = 'Data é obrigatória';
     }
-    
+
     if (!formData.startTime) {
       errors.startTime = 'Hora de início é obrigatória';
     }
-    
+
     if (!formData.endTime) {
       errors.endTime = 'Hora de fim é obrigatória';
     }
-    
+
     if (formData.startTime && formData.endTime && formData.startTime >= formData.endTime) {
       errors.endTime = 'Hora de fim deve ser posterior à hora de início';
     }
-    
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -328,9 +302,9 @@ export default function AgendaPage() {
     if (!validateForm()) {
       return;
     }
-    
+
     setLoading(true);
-    
+
     try {
       const eventData: AgendaEvent = {
         id: modalMode === 'create' ? Date.now().toString() : selectedEvent!.id,
@@ -341,19 +315,20 @@ export default function AgendaPage() {
         createdAt: modalMode === 'create' ? new Date().toISOString() : selectedEvent!.createdAt,
         updatedAt: new Date().toISOString()
       };
-      
+
       if (modalMode === 'create') {
         setEvents(prev => [...prev, eventData]);
         toast.success('Evento criado com sucesso!');
       } else {
-        setEvents(prev => prev.map(event => 
+        setEvents(prev => prev.map(event =>
           event.id === eventData.id ? eventData : event
         ));
         toast.success('Evento atualizado com sucesso!');
       }
-      
+
       setIsModalOpen(false);
-      resetForm();    } catch {
+      resetForm();
+    } catch {
       setError(`Erro ao ${modalMode === 'create' ? 'criar' : 'atualizar'} evento`);
       toast.error(`Erro ao ${modalMode === 'create' ? 'criar' : 'atualizar'} evento`);
     } finally {
@@ -364,27 +339,32 @@ export default function AgendaPage() {
   // Função para excluir evento
   const handleDeleteEvent = async () => {
     if (!selectedEvent) return;
-    
+
     setLoading(true);
-    
+
     try {
       setEvents(prev => prev.filter(event => event.id !== selectedEvent.id));
       toast.success('Evento excluído com sucesso!');
       setIsDeleteModalOpen(false);
-      setSelectedEvent(null);    } catch {
+      setSelectedEvent(null);
+    } catch {
       setError('Erro ao excluir evento');
       toast.error('Erro ao excluir evento');
     } finally {
       setLoading(false);
     }
   };
-
   // Função para resetar formulário
   const resetForm = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    
     setFormData({
       title: '',
       description: '',
-      date: new Date().toISOString().split('T')[0],
+      date: `${year}-${month}-${day}`,
       startTime: '09:00',
       endTime: '10:00',
       type: 'meeting',
@@ -465,16 +445,18 @@ export default function AgendaPage() {
     };
     return colors[priority];
   };
-
   // Função para formatar data
   const formatDate = (date: string) => {
-    return new Date(date).toLocaleDateString('pt-BR');
+    // Evitar problemas de fuso horário ao criar a data
+    const [year, month, day] = date.split('-');
+    const localDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    return localDate.toLocaleDateString('pt-BR');
   };
 
   // Função para formatar hora
   const formatTime = (time: string) => {
     return time;
-  };  
+  };
 
   // Função para obter nome do mês
   const getMonthName = (date: Date) => {
@@ -484,7 +466,7 @@ export default function AgendaPage() {
     ];
     return months[date.getMonth()];
   };
-  
+
 
   // Função para obter label do tipo de evento
   const getEventTypeLabel = (type: AgendaEvent['type']) => {
@@ -526,15 +508,9 @@ export default function AgendaPage() {
       animate="visible"
       variants={containerVariants}
     >      {/* Cabeçalho da página */}
-      <motion.div variants={itemVariants} className="mb-8">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-lg border border-blue-100 dark:border-slate-700">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">
-            Agenda Administrativa
-          </h1>
-          <p className="text-slate-600 dark:text-slate-300 mt-3 text-lg">
-            Gerencie eventos, reuniões e compromissos
-          </p>
-        </div>
+      <motion.div variants={itemVariants} className="mb-6">
+        <h1 className="text-3xl font-bold text-stone-800 dark:text-white">Agenda Administrativa</h1>
+        <p className="text-stone-500 dark:text-gray-400 mt-1">Gerencie eventos, reuniões e compromissos</p>
       </motion.div>
 
       {/* Alertas de erro */}
@@ -549,77 +525,42 @@ export default function AgendaPage() {
             <Alert variant="error" message={error} onClose={clearError} />
           </motion.div>
         )}
-      </AnimatePresence>      {/* Controles superiores */}
-      <motion.div variants={itemVariants} className="mb-8">
-        <Card className="bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm shadow-xl border-0 dark:border dark:border-slate-700">
-          <CardContent className="p-6">
-            <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
-              {/* Busca */}
-              <div className="flex-1 max-w-md">
-                <div className="relative">
-                  <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 h-5 w-5" />
-                  <Input
-                    placeholder="Buscar eventos..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-12 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 focus:ring-2 focus:ring-blue-500 dark:text-white shadow-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Filtros */}
-              <div className="flex gap-3">
-                <Select value={filters.type} onValueChange={(value) => setFilters(prev => ({ ...prev, type: value === 'all' ? '' : value }))}>
-                  <SelectTrigger className="w-40 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 shadow-sm">
-                    <SelectValue placeholder="Tipo" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-slate-200 dark:border-slate-600">
-                    <SelectItem value="all">Todos</SelectItem>
-                    <SelectItem value="meeting">Reunião</SelectItem>
-                    <SelectItem value="appointment">Compromisso</SelectItem>
-                    <SelectItem value="task">Tarefa</SelectItem>
-                    <SelectItem value="reminder">Lembrete</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <Select value={filters.priority} onValueChange={(value) => setFilters(prev => ({ ...prev, priority: value === 'all' ? '' : value }))}>
-                  <SelectTrigger className="w-40 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 shadow-sm">
-                    <SelectValue placeholder="Prioridade" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-slate-200 dark:border-slate-600">
-                    <SelectItem value="all">Todas</SelectItem>
-                    <SelectItem value="low">Baixa</SelectItem>
-                    <SelectItem value="medium">Média</SelectItem>
-                    <SelectItem value="high">Alta</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Botões de ação */}
-              <div className="flex gap-3">
-                <Button
-                  onClick={openCreateModal}
-                  className="h-12 px-6 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl"
-                >
-                  <Plus className="h-5 w-5 mr-2" />
-                  Novo Evento
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>      {/* Tabs de visualização */}
+      </AnimatePresence>      {/* Tabs de visualização com controles */}
       <motion.div variants={itemVariants}>
         <Tabs value={view} onValueChange={(value) => setView(value as typeof view)}>
-          <TabsList className="mb-8 bg-white dark:bg-slate-800 p-1 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
-            <TabsTrigger value="month" className="rounded-lg px-6 py-3 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white">Mês</TabsTrigger>
-            <TabsTrigger value="week" className="rounded-lg px-6 py-3 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white">Semana</TabsTrigger>
-            <TabsTrigger value="day" className="rounded-lg px-6 py-3 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white">Dia</TabsTrigger>
-            <TabsTrigger value="list" className="rounded-lg px-6 py-3 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white">Lista</TabsTrigger>
-          </TabsList>          {/* Visualização do calendário mensal */}
+          <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start lg:items-center justify-between mb-8">
+            {/* Tabs de visualização */}
+            <TabsList className="bg-white dark:bg-slate-800 p-1 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+              <TabsTrigger value="month" className="rounded-lg px-6 py-3 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white">Mês</TabsTrigger>
+              <TabsTrigger value="list" className="rounded-lg px-6 py-3 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white">Lista</TabsTrigger>
+            </TabsList>
+
+            {/* Controles - Busca e Novo Evento */}
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center w-full lg:w-auto">
+              {/* Busca */}
+              <div className="relative max-w-sm">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4" />
+                <Input
+                  placeholder="Buscar eventos..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 h-10 rounded-lg border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 focus:ring-2 focus:ring-blue-500 dark:text-white text-sm"
+                />
+              </div>
+
+              {/* Botão Novo Evento */}
+              <Button
+                onClick={openCreateModal}
+                className="h-10 px-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white rounded-lg shadow-lg transition-all duration-200 hover:shadow-xl text-sm whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Novo Evento
+              </Button>
+            </div>
+          </div>
+          {/* Visualização do calendário mensal */}
           <TabsContent value="month">
-            <Card className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-2xl border-0 dark:border dark:border-slate-700 rounded-2xl overflow-hidden">
-              <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-slate-700 dark:to-slate-600 border-b border-slate-200 dark:border-slate-600">
+            <Card className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-2xl border-0 dark:border dark:border-slate-700 rounded-2xl overflow-hidden">              <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-slate-700 dark:to-slate-600 border-b border-slate-200 dark:border-slate-600 py-3 px-6">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-2xl font-bold text-slate-800 dark:text-white">
                     {getMonthName(currentDate)} {currentDate.getFullYear()}
@@ -661,27 +602,29 @@ export default function AgendaPage() {
                       key={index}
                       className={`
                         p-2 h-20 border rounded-xl cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-lg
-                        ${day.isCurrentMonth 
-                          ? 'bg-white dark:bg-slate-700 border-slate-200 dark:border-slate-600 shadow-sm' 
+                        ${day.isCurrentMonth
+                          ? 'bg-white dark:bg-slate-700 border-slate-200 dark:border-slate-600 shadow-sm'
                           : 'bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-700 opacity-50'
                         }
                         ${day.isToday ? 'ring-2 ring-blue-500 dark:ring-cyan-400 bg-blue-50 dark:bg-blue-900/20' : ''}
                         hover:bg-slate-50 dark:hover:bg-slate-600
-                      `}
-                      onClick={() => {
-                        const dateStr = day.date.toISOString().split('T')[0];
+                      `}                      onClick={() => {
+                        // Formatar data local sem conversão UTC
+                        const year = day.date.getFullYear();
+                        const month = String(day.date.getMonth() + 1).padStart(2, '0');
+                        const dayNum = String(day.date.getDate()).padStart(2, '0');
+                        const dateStr = `${year}-${month}-${dayNum}`;
                         setFormData(prev => ({ ...prev, date: dateStr }));
                         openCreateModal();
                       }}
                     >
-                      <div className={`text-sm font-medium mb-1 ${
-                        day.isCurrentMonth 
-                          ? 'text-slate-800 dark:text-white' 
+                      <div className={`text-sm font-medium mb-1 ${day.isCurrentMonth
+                          ? 'text-slate-800 dark:text-white'
                           : 'text-slate-400 dark:text-slate-500'
-                      } ${day.isToday ? 'text-blue-600 dark:text-cyan-400 font-bold' : ''}`}>
+                        } ${day.isToday ? 'text-blue-600 dark:text-cyan-400 font-bold' : ''}`}>
                         {day.date.getDate()}
                       </div>
-                      
+
                       {/* Eventos do dia */}
                       <div className="space-y-1">
                         {day.events.slice(0, 1).map((event) => (
@@ -713,10 +656,10 @@ export default function AgendaPage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>          {/* Visualização em lista */}
+          </TabsContent>          
+          {/* Visualização em lista */}
           <TabsContent value="list">
-            <Card className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-2xl border-0 dark:border dark:border-slate-700 rounded-2xl overflow-hidden">
-              <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-slate-700 dark:to-slate-600 border-b border-slate-200 dark:border-slate-600">
+            <Card className="bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm shadow-2xl border-0 dark:border dark:border-slate-700 rounded-2xl overflow-hidden">              <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-slate-700 dark:to-slate-600 border-b border-slate-200 dark:border-slate-600 py-3 px-6">
                 <CardTitle className="text-2xl font-bold text-slate-800 dark:text-white">Lista de Eventos</CardTitle>
               </CardHeader>
               <CardContent className="p-6">
@@ -748,13 +691,13 @@ export default function AgendaPage() {
                                 {getPriorityLabel(event.priority)}
                               </Badge>
                             </div>
-                            
+
                             {event.description && (
                               <p className="text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">
                                 {event.description}
                               </p>
                             )}
-                            
+
                             <div className="flex items-center gap-6 text-sm text-slate-500 dark:text-slate-400">
                               <div className="flex items-center gap-2">
                                 <CalendarIcon className="h-4 w-4 text-blue-500" />
@@ -771,7 +714,7 @@ export default function AgendaPage() {
                                 </div>
                               )}
                             </div>
-                            
+
                             {event.participants && event.participants.length > 0 && (
                               <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-600 rounded-lg">
                                 <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Participantes:</span>
@@ -779,7 +722,7 @@ export default function AgendaPage() {
                               </div>
                             )}
                           </div>
-                          
+
                           <div className="flex gap-2 ml-4">
                             <Button
                               variant="outline"
@@ -871,7 +814,7 @@ export default function AgendaPage() {
                   <p className="text-gray-600 dark:text-gray-300">{selectedEvent.description}</p>
                 )}
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">Data</Label>
@@ -902,7 +845,7 @@ export default function AgendaPage() {
                   <p className="text-gray-900 dark:text-white">{selectedEvent && getStatusLabel(selectedEvent.status)}</p>
                 </div>
               </div>
-              
+
               {selectedEvent?.participants && selectedEvent.participants.length > 0 && (
                 <div>
                   <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">Participantes</Label>
@@ -952,7 +895,7 @@ export default function AgendaPage() {
                     <p className="text-sm text-red-500 mt-2">{formErrors.date}</p>
                   )}
                 </div>
-                
+
                 <div>
                   <Label htmlFor="startTime" className="text-sm font-semibold text-slate-700 dark:text-slate-300">Início *</Label>
                   <Input
@@ -966,7 +909,7 @@ export default function AgendaPage() {
                     <p className="text-sm text-red-500 mt-2">{formErrors.startTime}</p>
                   )}
                 </div>
-                
+
                 <div>
                   <Label htmlFor="endTime" className="text-sm font-semibold text-slate-700 dark:text-slate-300">Fim *</Label>
                   <Input
@@ -980,16 +923,15 @@ export default function AgendaPage() {
                     <p className="text-sm text-red-500 mt-2">{formErrors.endTime}</p>
                   )}
                 </div>
-              </div>
-
+              </div>              
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="type" className="text-sm font-semibold text-slate-700 dark:text-slate-300">Tipo</Label>
                   <Select value={formData.type} onValueChange={(value) => setFormData(prev => ({ ...prev, type: value as AgendaEvent['type'] }))}>
-                    <SelectTrigger className="mt-2 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700">
+                    <SelectTrigger className="mt-2 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-slate-200 dark:border-slate-600">
+                    <SelectContent className="rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white">
                       <SelectItem value="meeting">Reunião</SelectItem>
                       <SelectItem value="appointment">Compromisso</SelectItem>
                       <SelectItem value="task">Tarefa</SelectItem>
@@ -997,14 +939,14 @@ export default function AgendaPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                
+
                 <div>
                   <Label htmlFor="priority" className="text-sm font-semibold text-slate-700 dark:text-slate-300">Prioridade</Label>
                   <Select value={formData.priority} onValueChange={(value) => setFormData(prev => ({ ...prev, priority: value as AgendaEvent['priority'] }))}>
-                    <SelectTrigger className="mt-2 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700">
+                    <SelectTrigger className="mt-2 h-12 rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-slate-200 dark:border-slate-600">
+                    <SelectContent className="rounded-xl border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white">
                       <SelectItem value="low">Baixa</SelectItem>
                       <SelectItem value="medium">Média</SelectItem>
                       <SelectItem value="high">Alta</SelectItem>
@@ -1045,25 +987,37 @@ export default function AgendaPage() {
         </DialogContent>
       </Dialog>      {/* Modal de Confirmação de Exclusão */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
-        <DialogContent className="bg-white dark:bg-slate-800 border-0 dark:border dark:border-slate-700 rounded-2xl shadow-2xl">
-          <DialogHeader className="pb-6 border-b border-slate-200 dark:border-slate-700">
-            <DialogTitle className="text-xl font-bold text-slate-800 dark:text-white">Confirmar Exclusão</DialogTitle>
-            <DialogDescription className="text-slate-600 dark:text-slate-300">
-              Tem certeza que deseja excluir o evento &quot;{selectedEvent?.title}&quot;? Esta ação não pode ser desfeita.
-            </DialogDescription>
+        <DialogContent className="max-w-md bg-white dark:bg-slate-800 border-0 dark:border dark:border-slate-700 rounded-2xl shadow-2xl">
+          <DialogHeader className="text-center space-y-4 pb-6">
+            {/* Ícone de aviso */}
+            <div className="mx-auto w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center">
+              <Trash2 className="w-8 h-8 text-red-600 dark:text-red-400" />
+            </div>
+            
+            <div className="space-y-2">
+              <DialogTitle className="text-xl font-bold text-center text-slate-800 dark:text-white">
+                Confirmar Exclusão
+              </DialogTitle>              <DialogDescription className="text-slate-600 dark:text-slate-300 text-center leading-relaxed">
+                Tem certeza que deseja excluir o evento
+                <br />
+                <span className="font-semibold text-slate-800 dark:text-white">&quot;{selectedEvent?.title}&quot;</span> 
+                <br />                              
+              </DialogDescription>
+            </div>
           </DialogHeader>
-          <DialogFooter className="pt-6 border-t border-slate-200 dark:border-slate-700">
+          
+          <DialogFooter className="flex-col sm:flex-row gap-3 pt-4">
             <Button
               variant="outline"
               onClick={() => setIsDeleteModalOpen(false)}
-              className="h-12 px-6 rounded-xl border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              className="w-full sm:w-auto h-11 px-6 rounded-xl border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors order-2 sm:order-1"
             >
               Cancelar
             </Button>
             <Button
               onClick={handleDeleteEvent}
               disabled={loading}
-              className="h-12 px-6 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl shadow-lg transition-all duration-200"
+              className="w-full sm:w-auto h-11 px-6 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl shadow-lg transition-all duration-200 order-1 sm:order-2"
             >
               {loading ? 'Excluindo...' : 'Excluir'}
             </Button>
@@ -1073,4 +1027,3 @@ export default function AgendaPage() {
     </motion.div>
   );
 }
-                

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import Sidebar from "@/components/layout/sidebar/sidebar"
 import { useRouter, usePathname } from "next/navigation"
 import { validateTokenClient } from "@/lib/cookieClient/cookieClient"
+import { IdleManager } from "@/components/LockScreen"
 
 export default function ProtectedLayout({
   children,
@@ -11,13 +12,14 @@ export default function ProtectedLayout({
   children: React.ReactNode
 }) {
   const [sidebarState, setSidebarState] = useState<"open" | "closed" | "hidden">("open")
+  const [isLockScreenActive, setIsLockScreenActive] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
   
   const isLoginPage = pathname === "/auth/login"
   
   useEffect(() => {
-    if (isLoginPage) return
+    if (isLoginPage || isLockScreenActive) return // Pausar verificação quando LockScreen está ativo
     
     async function checkAuth() {
       try {
@@ -33,30 +35,33 @@ export default function ProtectedLayout({
     }
     
     checkAuth()
-  }, [router, isLoginPage, pathname])
+  }, [router, isLoginPage, pathname, isLockScreenActive])
 
   if (isLoginPage) {
     return <>{children}</>
-  }
-
-  return (
-    <div className="flex min-h-screen bg-white dark:bg-gray-900 transition-colors duration-300">
-      {/* Sidebar com props corretas */}
-      <Sidebar 
-        state={sidebarState}
-        onStateChange={setSidebarState} 
-      />
-      
-      {/* Conteúdo principal com classes dinâmicas baseadas no estado do sidebar */}
-      <main className={`flex-grow transition-all duration-300 ease-in-out ${
-        sidebarState === "open" ? "ml-64" : // 16rem = 64
-        sidebarState === "closed" ? "ml-18" : // 4.5rem = 18
-        "ml-0" // hidden - sidebar completamente escondida
-      }`}>        
-        <div className="w-full min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
-          {children}
-        </div>
-      </main>
-    </div>
+  }  return (
+    <IdleManager 
+      enabled={!isLoginPage}
+      onLockStateChange={setIsLockScreenActive}
+    >
+      <div className="flex min-h-screen bg-white dark:bg-gray-900 transition-colors duration-300">
+        {/* Sidebar com props corretas */}
+        <Sidebar 
+          state={sidebarState}
+          onStateChange={setSidebarState} 
+        />
+        
+        {/* Conteúdo principal com classes dinâmicas baseadas no estado do sidebar */}
+        <main className={`flex-grow transition-all duration-300 ease-in-out ${
+          sidebarState === "open" ? "ml-64" : // 16rem = 64
+          sidebarState === "closed" ? "ml-18" : // 4.5rem = 18
+          "ml-0" // hidden - sidebar completamente escondida
+        }`}>        
+          <div className="w-full min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+            {children}
+          </div>
+        </main>
+      </div>
+    </IdleManager>
   )
 }

@@ -21,7 +21,7 @@ export default function RootLayout({
       <body className={inter.className}>
           <ProtectedLayout>
             {children}
-          </ProtectedLayout>
+          </ProtectedLayout>            
           <Toaster 
             position="top-right"
             expand={true}
