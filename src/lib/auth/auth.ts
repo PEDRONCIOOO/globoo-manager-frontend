@@ -4,21 +4,18 @@ import { cookies } from 'next/headers';
 export async function getAuthToken(): Promise<string | null> {
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get('session')?.value;
+    const sessionCookie = cookieStore.get('session');
     
-    // Se o token existe, retorna (sem verificar expiração)
-    if (token) {
-      return token;
+    if (sessionCookie?.value) {
+      return sessionCookie.value;
     }
 
-    // Se não tem token, apenas retorna null (NÃO faz redirect em server components)
-    console.log('Token não encontrado na função getAuthToken');
+    // Log para debug
+    console.log('Token não encontrado - cookies disponíveis:', cookieStore.getAll().map(c => c.name));
     return null;
     
   } catch (error) {
     console.error('Erro ao obter token de autenticação:', error);
-    
-    // Se tudo falhar, retorna null
     return null;
   }
 }
