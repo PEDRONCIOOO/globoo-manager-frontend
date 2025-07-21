@@ -116,8 +116,7 @@ export default function TimeSheetTabContent({
           [workerId]: sortedSheets
         };
       }
-    });
-  }, []);
+    });  }, []);
 
   // Função para refresh dos dados
   const fetchData = useCallback(async () => {
@@ -135,45 +134,63 @@ export default function TimeSheetTabContent({
       // Verifica se os dados dos trabalhadores são válidos
       setWorkers(workersData);
       
-      // Objeto para armazenar as folhas de ponto por trabalhador
-      const timeSheetsByWorker: Record<string, TimeSheet[]> = {};
+      // OTIMIZAÇÃO: Buscar TODOS os timeSheets em uma única requisição
+      const today = new Date();
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(today.getDate() - 30);
       
-      // Buscar folhas de ponto para cada trabalhador
-      for (const worker of workersData) {
-        if (!worker.id) continue;
+      // Usar formatDateForAPI para garantir formato correto
+      const startDate = formatDateForAPI(thirtyDaysAgo);
+      const endDate = formatDateForAPI(today);
+      
+      try {
+        // UMA ÚNICA REQUISIÇÃO para todos os timeSheets do período
+        const allTimeSheets = await getTimeSheets({
+          startDate: startDate,
+          endDate: endDate,
+        });
         
-        // Verifica se o trabalhador tem ID válido
-        const today = new Date();
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(today.getDate() - 30);
+        // Organizar timeSheets por trabalhador de forma eficiente
+        const timeSheetsByWorker: Record<string, TimeSheet[]> = {};
         
-        // Usar formatDateForAPI para garantir formato correto
-        const startDate = formatDateForAPI(thirtyDaysAgo);
-        const endDate = formatDateForAPI(today);
-          // Tenta buscar as folhas de ponto do trabalhador
-        try {
-          const workerTimeSheets = await getTimeSheets({
-            workerId: worker.id,
-            startDate: startDate,
-            endDate: endDate,
-          });          
-          // Ordena as folhas de ponto do mais antigo para o mais recente (ordem crescente)
-          const sortedTimeSheets = (workerTimeSheets || []).sort((a, b) => {
+        // Inicializar array vazio para cada worker
+        workersData.forEach(worker => {
+          if (worker.id) {
+            timeSheetsByWorker[worker.id] = [];
+          }
+        });
+        
+        // Agrupar timeSheets por workerId
+        allTimeSheets.forEach(timeSheet => {
+          if (timeSheet.workerId && timeSheetsByWorker[timeSheet.workerId]) {
+            timeSheetsByWorker[timeSheet.workerId].push(timeSheet);
+          }
+        });
+        
+        // Ordenar timeSheets de cada worker
+        Object.keys(timeSheetsByWorker).forEach(workerId => {
+          timeSheetsByWorker[workerId].sort((a, b) => {
             const dateA = new Date(a.entryTime || a.date || a.createdAt);
             const dateB = new Date(b.entryTime || b.date || b.createdAt);
             return dateA.getTime() - dateB.getTime(); // Mais antigo primeiro
           });
-          
-          // Armazena as folhas de ponto ordenadas ou array vazio
-          timeSheetsByWorker[worker.id] = sortedTimeSheets;
-        } catch (error) {
-          console.error(`Erro ao buscar timeSheets para o trabalhador ${worker.name}:`, error);
-          timeSheetsByWorker[worker.id] = [];
-        }
+        });
+        
+        // Atualiza o estado com todos os dados coletados
+        setWorkerTimeSheets(timeSheetsByWorker);
+        
+      } catch (error) {
+        console.error('Erro ao buscar timeSheets:', error);
+        // Em caso de erro, inicializar arrays vazios
+        const emptyTimeSheets: Record<string, TimeSheet[]> = {};
+        workersData.forEach(worker => {
+          if (worker.id) {
+            emptyTimeSheets[worker.id] = [];
+          }
+        });
+        setWorkerTimeSheets(emptyTimeSheets);
       }
       
-      // Atualiza o estado com todos os dados coletados
-      setWorkerTimeSheets(timeSheetsByWorker);
     } catch (error) {
       console.error('Erro ao buscar dados dos trabalhadores:', error);
       toast.error('Erro ao carregar dados');
