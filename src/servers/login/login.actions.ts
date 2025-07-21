@@ -36,42 +36,38 @@ export async function handleLogin(formdata: FormData) {
   try {
     const response = await api.post<LoginResponse>('/auth', {
       email,
-      password        
-    });    if (!response.data.token || !response.data.refreshToken) {      
+      password          });
+
+    if (!response.data.token || !response.data.refreshToken) {      
       return { error: "Tokens não recebidos do servidor" };
     }
 
     // Configurações de cookie mais seguras
-    const accessTokenTime = 60 * 15; // 15 minutos em segundos
-    const refreshTokenTime = 60 * 60 * 24 * 7; // 7 dias em segundos
     const cookieStorage = await cookies();
 
-    // Token de acesso (15 minutos)
+    // Token de acesso 
     cookieStorage.set("session", response.data.token, {
-      maxAge: accessTokenTime,
       path: '/',
       httpOnly: false,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax'
     });
 
-    // Refresh token (7 dias)
+    // Refresh token 
     cookieStorage.set("refreshToken", response.data.refreshToken, {
-      maxAge: refreshTokenTime,
       path: '/',
       httpOnly: false,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax'
-    });
-
-    // Armazenar dados do usuário (7 dias)
+    });    
+    
+    // Armazenar dados do usuário 
     cookieStorage.set("user", JSON.stringify({
       id: response.data.user.id,
       name: response.data.user.name,
       email: response.data.user.email,
       role: response.data.user.role
     }), {
-      maxAge: refreshTokenTime,
       path: '/',
       httpOnly: false,
       secure: process.env.NODE_ENV === 'production',

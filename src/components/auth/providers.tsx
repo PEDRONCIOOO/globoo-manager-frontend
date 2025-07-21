@@ -5,6 +5,7 @@ import Sidebar from "@/components/layout/sidebar/sidebar"
 import { useRouter, usePathname } from "next/navigation"
 import { validateTokenClient } from "@/lib/cookieClient/cookieClient"
 import { IdleManager } from "@/components/LockScreen"
+import { AuthWrapper } from "@/components/auth/AuthWrapper"
 
 export default function ProtectedLayout({
   children,
@@ -19,7 +20,7 @@ export default function ProtectedLayout({
   const isLoginPage = pathname === "/auth/login"
   
   useEffect(() => {
-    if (isLoginPage || isLockScreenActive) return // Pausar verificação quando LockScreen está ativo
+    if (isLoginPage || isLockScreenActive) return 
     
     async function checkAuth() {
       try {
@@ -36,23 +37,24 @@ export default function ProtectedLayout({
     
     checkAuth()
   }, [router, isLoginPage, pathname, isLockScreenActive])
-
   if (isLoginPage) {
     return <>{children}</>
-  }  return (
-    <IdleManager 
-      enabled={!isLoginPage}
-      onLockStateChange={setIsLockScreenActive}
-    >
-      <div className="flex min-h-screen bg-white dark:bg-gray-900 transition-colors duration-300">
+  }
+
+  return (
+    <AuthWrapper>
+      <IdleManager 
+        enabled={!isLoginPage}
+        onLockStateChange={setIsLockScreenActive}
+      >
+        <div className="flex min-h-screen bg-white dark:bg-gray-900 transition-colors duration-300">
         {/* Sidebar com props corretas */}
         <Sidebar 
           state={sidebarState}
           onStateChange={setSidebarState} 
         />
         
-        {/* Conteúdo principal com classes dinâmicas baseadas no estado do sidebar */}
-        <main className={`flex-grow transition-all duration-300 ease-in-out ${
+        {/* Conteúdo principal com classes dinâmicas baseadas no estado do sidebar */}        <main className={`flex-grow transition-all duration-300 ease-in-out ${
           sidebarState === "open" ? "ml-64" : // 16rem = 64
           sidebarState === "closed" ? "ml-18" : // 4.5rem = 18
           "ml-0" // hidden - sidebar completamente escondida
@@ -63,5 +65,6 @@ export default function ProtectedLayout({
         </main>
       </div>
     </IdleManager>
+    </AuthWrapper>
   )
 }

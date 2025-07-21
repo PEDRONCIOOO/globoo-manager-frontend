@@ -4,8 +4,8 @@ import { getTimeSheets } from '@/servers/timeSheet/timeSheet.actions';
 import { formatDateForAPI } from '@/utils/date/date';
 import { TimeSheet } from '@/types/timeSheet/timeSheet.type';
 
-// OTIMIZAÇÃO: Lazy loading do componente client
-const TimeSheetPageClient = lazy(() => import('../../../components/pages/timeSheet/TimeSheetPageClient'));
+// OTIMIZAÇÃO: Lazy loading do componente client com abas
+const TimeSheetPageWithTabs = lazy(() => import('../../../components/pages/timeSheet/TimeSheetPageWithTabs'));
 
 // Skeleton component para loading
 function TimeSheetSkeleton() {
@@ -87,12 +87,10 @@ export default async function TimeSheetPage() {
       if (worker.id) {
         workerTimeSheets[worker.id] = timeSheetsByWorker[worker.id] || [];
       }
-    });
-
-    // Filtrar apenas os workers que possuem timeSheets
+    });    // Filtrar apenas os workers que possuem timeSheets
     return (
       <Suspense fallback={<TimeSheetSkeleton />}>
-        <TimeSheetPageClient 
+        <TimeSheetPageWithTabs 
           initialWorkers={workers}
           initialWorkerTimeSheets={workerTimeSheets}
         />

@@ -4,8 +4,9 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { HiUsers, HiDocumentText, HiTemplate, HiMenuAlt2, HiX, HiPlus } from "react-icons/hi";
+import { HiUsers, HiDocumentText, HiTemplate, HiMenuAlt2, HiX } from "react-icons/hi";
 import { MdOutlineSupportAgent } from "react-icons/md";
+import { CalendarRange, LayoutDashboard } from "lucide-react";
 import { TbPigMoney } from "react-icons/tb";
 import { CgShutterstock } from "react-icons/cg";
 import { FaFileInvoice } from "react-icons/fa6";
@@ -258,7 +259,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
     {
       key: 'dashboard',
       label: 'Dashboard',
-      icon: <HiPlus size={21} />,
+      icon: <LayoutDashboard size={21} />,
       href: '/pages/dashboard'
     },
     {
@@ -336,7 +337,7 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
     {
       key: 'agenda',
       label: 'Agenda',
-      icon: <HiDocumentText size={21} />,
+      icon: <CalendarRange size={21} />,
       href: '/pages/agenda'
     }
   ], []);

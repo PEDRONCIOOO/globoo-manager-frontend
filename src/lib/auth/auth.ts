@@ -1,13 +1,27 @@
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 
-// Função para obter o token de autenticação sem redirecionamento
+// Função para obter o token de autenticação (SIMPLIFICADA - SEM RENOVAÇÃO)
 export async function getAuthToken(): Promise<string | null> {
-  // Cookies é uma função assíncrona e deve ser esperada
-  const cookieStore = await cookies();
-  const token = cookieStore.get('session')?.value;
-  
-  // Apenas retornar o token ou null
-  return token || null;
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
+    
+    // Se o token existe, retorna (sem verificar expiração)
+    if (token) {
+      return token;
+    }
+
+    // Se não tem token, redireciona para login
+    console.log('Token não encontrado, redirecionando para login');
+    redirect('/auth/login');
+    
+  } catch (error) {
+    console.error('Erro ao obter token de autenticação:', error);
+    
+    // Se tudo falhar, redirecionar para login
+    redirect('/auth/login');
+  }
 }
 
 // Função para obter os headers de autenticação

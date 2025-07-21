@@ -81,14 +81,13 @@ const setLastActivity = (timestamp: number) => {
   
   try {
     localStorage.setItem(LAST_ACTIVITY_KEY, timestamp.toString());
-  } catch {
-    // Ignorar erro de localStorage
+  } catch {    
   }
 };
 
 export const IdleManager: React.FC<IdleManagerProps> = ({
   children,
-  timeout = 5 * 60 * 1000, 
+  timeout = 10 * 60 * 1000, 
   enabled = true,
   onLockStateChange
 }) => {

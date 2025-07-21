@@ -178,12 +178,18 @@ export default function TimesheetManager({ onBack }: TimesheetManagerProps) {
 
             const localDate = new Date(`${filterDate}T12:00:00`);
             const formattedDate = formatDateForAPI(localDate);           
-            
-            // Chama a função para obter os registros filtrados
+              // Chama a função para obter os registros filtrados
             const data = await getTimeSheetsByWorkerAndDate(filterWorkerId, formattedDate);       
+            
+            // Ordena os registros do mais antigo para o mais recente
+            const sortedData = data.sort((a, b) => {
+                const dateA = new Date(a.entryTime || a.date || a.createdAt);
+                const dateB = new Date(b.entryTime || b.date || b.createdAt);
+                return dateA.getTime() - dateB.getTime(); // Mais antigo primeiro
+            });
                         
             // Verifica se a data está no formato correto
-            setTimeSheets(data);
+            setTimeSheets(sortedData);
             setIsFiltered(true);
             
             if (data.length === 0) {

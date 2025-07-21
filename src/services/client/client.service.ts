@@ -55,15 +55,12 @@ api.interceptors.response.use(
             }).post('/auth/refresh', {
               refreshToken
             });
-            
-            if (refreshResponse.data.token) {
-              // Atualizar cookies com novos tokens
-              const accessTokenTime = 60 * 15; // 15 minutos em segundos
-              const refreshTokenTime = 60 * 60 * 24 * 7; // 7 dias em segundos
-              
-              document.cookie = `session=${refreshResponse.data.token}; max-age=${accessTokenTime}; path=/; secure=${process.env.NODE_ENV === 'production'}; samesite=lax`;
-              document.cookie = `refreshToken=${refreshResponse.data.refreshToken}; max-age=${refreshTokenTime}; path=/; secure=${process.env.NODE_ENV === 'production'}; samesite=lax`;
-              document.cookie = `user=${JSON.stringify(refreshResponse.data.user)}; max-age=${refreshTokenTime}; path=/; secure=${process.env.NODE_ENV === 'production'}; samesite=lax`;
+              if (refreshResponse.data.token) {
+                
+              // Atualizar cookies com novos tokens             
+              document.cookie = `session=${refreshResponse.data.token}; path=/; secure=${process.env.NODE_ENV === 'production'}; samesite=lax`;
+              document.cookie = `refreshToken=${refreshResponse.data.refreshToken}; path=/; secure=${process.env.NODE_ENV === 'production'}; samesite=lax`;
+              document.cookie = `user=${JSON.stringify(refreshResponse.data.user)}; path=/; secure=${process.env.NODE_ENV === 'production'}; samesite=lax`;
               
               // Refazer a requisição original com o novo token
               originalRequest.headers.Authorization = `Bearer ${refreshResponse.data.token}`;

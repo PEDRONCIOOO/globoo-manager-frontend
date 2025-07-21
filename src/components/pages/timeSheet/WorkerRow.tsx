@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { TimeSheet } from "@/types/timeSheet/timeSheet.type";
 import { Worker } from "@/types/worker/worker.type";
-import { LogIn, LogOut, XCircle, Info } from "lucide-react";
+import { LogIn, LogOut, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Importar funções utilitárias de data
@@ -19,7 +19,7 @@ interface WorkerRowProps {
   onCheckIn: (workerId: string) => Promise<void>;
   onCheckOut: (workerId: string) => Promise<void>;
   onFaltou: (workerId: string, workerName: string) => void;
-  onNameClick: (worker: Worker) => void;
+  onNameClick?: (worker: Worker) => void;
   isSubmitting?: boolean;
   loadingWorkerId?: string | null;
 }
@@ -31,7 +31,6 @@ export const WorkerRow: React.FC<WorkerRowProps> = ({
   onCheckIn,
   onCheckOut,
   onFaltou,
-  onNameClick,
   isSubmitting = false,
   loadingWorkerId = null,
 }) => {
@@ -40,12 +39,11 @@ export const WorkerRow: React.FC<WorkerRowProps> = ({
 
   useEffect(() => {
     setIsClient(true);
-  }, []);
-  // Encontra o registro mais recente para este funcionário
+  }, []);  // Encontra o registro mais recente para este funcionário
   const latestTimeSheet = useMemo(() => {
     if (!timeSheets.length) return null;
     
-    return timeSheets[0]; // Já está ordenado por data decrescente
+    return timeSheets[timeSheets.length - 1]; // Array ordenado do mais antigo para o mais recente, então o último é o mais recente
   }, [timeSheets]);
   // Extrai apenas a hora de um timestamp de forma consistente
   const extractTimeFromDateTime = (dateTime: string | Date | null): string => {
@@ -189,10 +187,7 @@ export const WorkerRow: React.FC<WorkerRowProps> = ({
   };  // Renderiza a linha da tabela com as informações do funcionário
   return (
     <tr className="hover:bg-stone-50 dark:hover:bg-gray-800/50 transition-all duration-300 ease-in-out h-20">
-      <td
-        className="px-6 py-4 whitespace-nowrap cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-200"
-        onClick={() => onNameClick(worker)}
-      >
+      <td className="px-6 py-4 whitespace-nowrap text-stone-900 dark:text-gray-100">
         <div className="flex items-center h-full">
           <div className="ml-0">
             <div className="text-sm font-medium">
@@ -241,7 +236,9 @@ export const WorkerRow: React.FC<WorkerRowProps> = ({
           {renderStatus()}
         </div>
       </td>
-      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">        <div className="flex justify-center space-x-2">          <Button
+      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+        <div className="flex justify-center space-x-2">
+          <Button
             size="sm"
             variant="outline"
             className="flex items-center bg-white dark:bg-gray-800 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 border-green-200 dark:border-green-900 hover:border-green-300 dark:hover:border-green-700 gap-1 cursor-pointer disabled:opacity-50 transition-all duration-200"
@@ -269,22 +266,12 @@ export const WorkerRow: React.FC<WorkerRowProps> = ({
             size="sm"
             variant="outline"
             className="flex items-center bg-white dark:bg-gray-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 border-red-200 dark:border-red-900 hover:border-red-300 dark:hover:border-red-700 gap-1 cursor-pointer disabled:opacity-50 transition-all duration-200"
-            onClick={() => onFaltou(worker.id!, worker.name)}
-            disabled={hasAnyRecordToday || isSubmitting || isThisWorkerLoading} 
+            onClick={() => onFaltou(worker.id!, worker.name)}            disabled={hasAnyRecordToday || isSubmitting || isThisWorkerLoading} 
           >
             <XCircle className="h-4 w-4" />
             <span className="hidden sm:inline">
               Falta
             </span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="flex items-center bg-white dark:bg-gray-800 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 border-amber-200 dark:border-amber-900 hover:border-amber-300 dark:hover:border-amber-700 gap-1 md:hidden cursor-pointer transition-all duration-200"
-            onClick={() => onNameClick(worker)}
-            disabled={isThisWorkerLoading}
-          >
-            <Info className="h-4 w-4" />
           </Button>
         </div>
       </td>

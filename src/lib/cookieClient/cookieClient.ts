@@ -1,19 +1,22 @@
-import { getCookie, deleteCookie, setCookie } from 'cookies-next';
+import { getCookie, deleteCookie as deleteCookieNext, setCookie as setCookieNext } from 'cookies-next';
 import { api } from '@/services/client/client.service';
 
-export function getCookieClient() {
+// Exportar as funções de cookies para uso em outros módulos
+export { deleteCookieNext as deleteCookie, setCookieNext as setCookie };
+
+export function getCookieClient(): string | null {
   // Obtém o cookie pelo nome
   const token = getCookie("session");
   
   // Retorna o valor do cookie ou null se não existir
-  return token || null;
+  return (typeof token === 'string' ? token : null);
 }
 
-export function getRefreshTokenClient() {
+export function getRefreshTokenClient(): string | null {
   // Obtém o refresh token do cookie
   const refreshToken = getCookie("refreshToken");
   
-  return refreshToken || null;
+  return (typeof refreshToken === 'string' ? refreshToken : null);
 }
 
 // Função para renovar token automaticamente
@@ -27,30 +30,22 @@ async function tryRefreshToken(): Promise<boolean> {
 
     const response = await api.post('/auth/refresh', {
       refreshToken
-    });
-
-    if (response.data.token && response.data.refreshToken) {
-      // Atualizar cookies com novos tokens
-      const accessTokenTime = 60 * 15; // 15 minutos em segundos
-      const refreshTokenTime = 60 * 60 * 24 * 7; // 7 dias em segundos
-
-      setCookie("session", response.data.token, {
-        maxAge: accessTokenTime,
+    });    if (response.data.token && response.data.refreshToken) {
+      // Atualizar cookies com novos tokens 
+      setCookieNext("session", response.data.token, {
         path: '/',
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax'
       });
 
-      setCookie("refreshToken", response.data.refreshToken, {
-        maxAge: refreshTokenTime,
+      setCookieNext("refreshToken", response.data.refreshToken, {
         path: '/',
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax'
       });
 
-      // Atualizar dados do usuário
-      setCookie("user", JSON.stringify(response.data.user), {
-        maxAge: refreshTokenTime,
+      // Atualizar dados do usuário 
+      setCookieNext("user", JSON.stringify(response.data.user), {
         path: '/',
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax'
@@ -101,11 +96,10 @@ export async function validateTokenClient(): Promise<boolean> {
         }
       }
     }
-    
-    // Remove os cookies inválidos
-    deleteCookie('session');
-    deleteCookie('refreshToken');
-    deleteCookie('user');
+      // Remove os cookies inválidos
+    deleteCookieNext('session');
+    deleteCookieNext('refreshToken');
+    deleteCookieNext('user');
     return false;
   }
 }
@@ -113,9 +107,9 @@ export async function validateTokenClient(): Promise<boolean> {
 // Função para logout completo
 export function logoutClient() {
   try {    
-    deleteCookie('session');
-    deleteCookie('refreshToken');
-    deleteCookie('user');
+    deleteCookieNext('session');
+    deleteCookieNext('refreshToken');
+    deleteCookieNext('user');
     // Força o redirecionamento sem cache
     window.location.replace('/auth/login');
   } catch (error) {
