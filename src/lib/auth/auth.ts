@@ -1,10 +1,15 @@
 import { cookies } from 'next/headers';
 
-// Função para obter o token de autenticação (SIMPLIFICADA - SEM RENOVAÇÃO)
+// Função para obter o token de autenticação 
 export async function getAuthToken(): Promise<string | null> {
   try {
     const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get('session');
+    
+    // Primeiro tenta 'session', depois 'refreshToken'
+    let sessionCookie = cookieStore.get('session');
+    if (!sessionCookie) {
+      sessionCookie = cookieStore.get('refreshToken');
+    }
     
     if (sessionCookie?.value) {
       return sessionCookie.value;
