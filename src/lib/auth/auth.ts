@@ -1,5 +1,4 @@
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
 
 // Função para obter o token de autenticação (SIMPLIFICADA - SEM RENOVAÇÃO)
 export async function getAuthToken(): Promise<string | null> {
@@ -12,15 +11,15 @@ export async function getAuthToken(): Promise<string | null> {
       return token;
     }
 
-    // Se não tem token, redireciona para login
-    console.log('Token não encontrado, redirecionando para login');
-    redirect('/auth/login');
+    // Se não tem token, apenas retorna null (NÃO faz redirect em server components)
+    console.log('Token não encontrado na função getAuthToken');
+    return null;
     
   } catch (error) {
     console.error('Erro ao obter token de autenticação:', error);
     
-    // Se tudo falhar, redirecionar para login
-    redirect('/auth/login');
+    // Se tudo falhar, retorna null
+    return null;
   }
 }
 
