@@ -14,9 +14,7 @@ export async function getAuthToken(): Promise<string | null> {
     if (sessionCookie?.value) {
       return sessionCookie.value;
     }
-
-    // Log para debug
-    console.log('Token não encontrado - cookies disponíveis:', cookieStore.getAll().map(c => c.name));
+    
     return null;
     
   } catch (error) {

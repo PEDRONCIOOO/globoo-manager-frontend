@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { HiUsers, HiDocumentText, HiTemplate, HiMenuAlt2, HiX } from "react-icons/hi";
 import { MdOutlineSupportAgent } from "react-icons/md";
 import { CalendarRange, LayoutDashboard } from "lucide-react";
+import { GiAlarmClock } from "react-icons/gi";
 import { TbPigMoney } from "react-icons/tb";
 import { CgShutterstock } from "react-icons/cg";
 import { FaFileInvoice } from "react-icons/fa6";
@@ -31,7 +32,8 @@ const ALL_PERMISSIONS = {
   visitors: ["visitors:read", "visitors:write", "visitors:delete"],
   providers: ["providers:read", "providers:write", "providers:delete"],
   tasks: ["tasks:read", "tasks:write", "tasks:delete"],
-  agenda: ["agenda:read", "agenda:write", "agenda:delete"]
+  agenda: ["agenda:read", "agenda:write", "agenda:delete"],
+  timeControl: ["timeControl:read", "timeControl:write", "timeControl:delete"]
 };
 
 // Extrair constantes de animação para reduzir redundância
@@ -303,6 +305,12 @@ export default function Sidebar({ state, onStateChange }: SidebarProps) {
       label: 'Controle de Ponto',
       icon: <FaUserClock size={21} />,
       href: '/pages/timeSheet'
+    },
+    {
+      key: 'timeControl',
+      label: 'Controle Noturno',
+      icon: <GiAlarmClock size={21} />,
+      href: '/pages/timeControl'
     },
     {
       key: 'invoices',
