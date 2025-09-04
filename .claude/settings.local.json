@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(/C:\\Users\\pedro\\globoo-manager-frontend/**)",
+      "Read(/C:\\Users\\pedro\\globoo-manager-frontend\\src/**)",
+      "Read(/C:\\Users\\pedro\\globoo-manager-frontend\\src\\components\\auth/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
